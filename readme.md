@@ -3,6 +3,8 @@
 
 ## io_pdx_mesh for Blender
 
+> **pdxflow 自动化层**：本仓库现含面向对话式 Stellaris 资产生产的确定性 CLI、Blender 自动化、DDS 管线、暂存和 CWTools 验收。安装插件仍见下文；流水线用法、安全门禁和真实 Xyston 验收见 [docs/pipeline.md](docs/pipeline.md)。
+
 用于编辑 Clausewitz 引擎各款游戏（[游戏列表](https://en.wikipedia.org/wiki/Paradox_Development_Studio#List_of_games_developed)）模型与动画文件的 Blender 插件。
 
 本仓库是 [ross-g/io_pdx_mesh](https://github.com/ross-g/io_pdx_mesh) 的 Blender 专用分叉，上游的 Maya 工具已移除，基于上游 0.91.0 为 Blender 5.2 做了适配与修复。英文版见 [readme.en.md](readme.en.md)。

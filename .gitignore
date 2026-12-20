@@ -64,3 +64,8 @@ _teammate_*/
 
 # 反编译产物（已存在的本地目录，不提交）
 _decomp/
+
+# pdxflow generated reports and local build metadata
+artifacts/
+.pytest_cache/
+*.egg-info/

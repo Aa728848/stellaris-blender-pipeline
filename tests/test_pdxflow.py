@@ -1,0 +1,99 @@
+"""Unit and contract tests for pdxflow; no user profile or live mod is modified."""
+from __future__ import annotations
+import json, shutil, tempfile, unittest
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from pdxflow.pdxscript import parse_script, children, scalar, walk
+from pdxflow.dds import *
+from pdxflow.assets import *
+from pdxflow.definitions import *
+from pdxflow.cli import main as cli_main
+
+HAS_MAGICK=bool(shutil.which('magick'))
+def temp(): return tempfile.TemporaryDirectory(prefix='pdxflow_test_')
+def rgba_bytes(w,h,color=(30,80,160,200)): return bytes(color)*(w*h)
+def dds_bytes(w,h,color=(30,80,160,200)): return encode_argb8888(rgba_bytes(w,h,color),w,h)
+
+class ScriptTests(unittest.TestCase):
+    def test_nested_blocks_comments_quotes_and_vectors(self):
+        s=parse_script('''# head\nobjectTypes = { pdxmesh = { name = "Probe Mesh" file = gfx/models/test.mesh\n meshsettings = { name = "Shape #1" index = 0 texture_diffuse = "A.dds" shader = PdxMeshShip } } }\npos = { 1.5 -2 3 }\nflag >= 2\n''')
+        self.assertEqual(s.issues,[]); pm=children(s.blocks('objectTypes')[0],'pdxmesh')[0]; self.assertEqual(scalar(pm,'name'),'Probe Mesh'); ms=children(pm,'meshsettings')[0]; self.assertEqual(scalar(ms,'name'),'Shape #1'); self.assertEqual([x.value for x in s.nodes[-2].value],['1.5','-2','3'])
+    def test_malformed_is_reported_not_silently_repaired(self):
+        self.assertTrue(parse_script('a = { b = c').issues); self.assertTrue(parse_script('a = { b = }').issues)
+
+class DdsTests(unittest.TestCase):
+    def test_uncompressed_header_and_truncation_detection(self):
+        with temp() as td:
+            p=Path(td)/'ok.dds'; p.write_bytes(dds_bytes(8,4)); i=inspect_dds(p); self.assertEqual((i.width,i.height,i.mipmaps,i.format,i.bits_per_pixel),(8,4,1,'ARGB8888 (BGRA bytes)',32)); self.assertTrue(i.complete); im=Image.open(p).convert('RGBA'); self.assertEqual(im.getpixel((3,2)),(30,80,160,200)); self.assertEqual(im.getpixel((7,3)),(30,80,160,200))
+            bad=Path(td)/'bad.dds'; bad.write_bytes(b'DDS not-a-header'); self.assertRaises(TextureError,inspect_dds,bad)
+            trunc=Path(td)/'trunc.dds'; trunc.write_bytes(p.read_bytes()[:-1]); self.assertFalse(inspect_dds(trunc).complete)
+    def test_pdx_normal_pack_roundtrip_and_flat_candidate(self):
+        with temp() as td:
+            nx=np.linspace(-0.6,0.6,16,dtype='float32').reshape(1,16); ny=np.linspace(-0.5,0.5,16,dtype='float32').reshape(16,1); nx=np.broadcast_to(nx,(16,16)); ny=np.broadcast_to(ny,(16,16)); nz=np.sqrt(1-nx*nx-ny*ny); rgb=np.stack([(nx+1)/2,(ny+1)/2,(nz+1)/2],axis=-1); Image.fromarray(np.uint8(np.round(rgb*255))).save(Path(td)/'n.png'); packed=pack_normal_from_standard(Path(td)/'n.png'); dx,dy,dz=decode_pdx_normal(packed); self.assertLess(np.max(abs(dx-nx)),0.01); self.assertLess(np.max(abs(dy-ny)),0.01); self.assertLess(np.max(abs(dz-nz)),0.015); self.assertTrue(np.all(packed[...,2]==0)); fx,fy,fz=decode_pdx_normal(make_candidate('flat_normal')); self.assertLess(float(np.max(abs(fx))),0.01); self.assertLess(float(np.max(abs(fy))),0.01); self.assertGreater(float(fz.min()),0.99)
+    def test_specular_inverse_remap_roundtrip(self):
+        with temp() as td:
+            rough=np.full((8,8),64,dtype='uint8'); metal=np.full((8,8),160,dtype='uint8'); faction=np.full((8,8),200,dtype='uint8'); Image.fromarray(rough).save(Path(td)/'r.png'); Image.fromarray(metal).save(Path(td)/'m.png'); Image.fromarray(faction).save(Path(td)/'f.png'); packed=pack_specular_from_maps(Path(td)/'r.png',Path(td)/'m.png',Path(td)/'f.png'); d=decode_pdx_specular(packed); self.assertLess(abs(float(d['roughness'].mean())-64/255),0.006); self.assertLess(abs(float(d['metalness'].mean())-160/255),0.006); self.assertLess(abs(float(d['faction_mask'].mean())-200/255),1/255); neutral=decode_pdx_specular(make_candidate('neutral_specular')); self.assertEqual(float(neutral['roughness'].min()),1.0); self.assertEqual(float(neutral['metalness'].max()),0.0)
+    @unittest.skipUnless(HAS_MAGICK,'ImageMagick required for compressed DDS')
+    def test_conversion_has_complete_requested_mips_and_faithful_format(self):
+        with temp() as td:
+            src=Path(td)/'input.png'; Image.new('RGBA',(128,64),(30,80,160,200)).save(src)
+            for fmt,prefix in [('dxt5','BC3/'),('dxt1','BC1/'),('none','ARGB8888')]:
+                r=convert_to_dds(src,Path(td)/(fmt+'.dds'),fmt,True); self.assertTrue(r['dds']['format'].startswith(prefix)); self.assertEqual(r['dds']['mipmaps'],8); self.assertTrue(r['dds']['complete']); self.assertEqual(r['mipmap_levels'],8)
+            r=convert_to_dds(src,Path(td)/'one.dds','dxt5',False); self.assertEqual(r['dds']['mipmaps'],1); self.assertRaises(ValueError,convert_to_dds,src,Path(td)/'bad.dds','dxt3',True)
+            with Image.open(Path(td)/'dxt5.dds') as im: self.assertEqual(im.size,(128,64))
+    @unittest.skipUnless(HAS_MAGICK,'ImageMagick required for compressed DDS')
+    def test_candidates_are_compressed_dds_outside_source(self):
+        with temp() as td:
+            for kind in ('flat_normal','neutral_specular','flat_diffuse'):
+                r=save_candidate(make_candidate(kind,32,16),Path(td)/(kind+'.dds'),'dxt5',True); self.assertEqual(r['dds']['mipmaps'],6); self.assertTrue(r['dds']['complete']); self.assertTrue(r['output'].endswith('.dds'))
+
+class AssetTests(unittest.TestCase):
+    def make_mod(self,td):
+        mod=Path(td)/'mod'; game=Path(td)/'game'; d=mod/'gfx/models/Test'; d.mkdir(parents=True); (d/'Local.dds').write_bytes(dds_bytes(8,8)); (d/'Unused.dds').write_bytes(dds_bytes(4,4)); (mod/'gfx/models/A').mkdir(parents=True); (mod/'gfx/models/B').mkdir(parents=True); (mod/'gfx/models/A/Same.dds').write_bytes(dds_bytes(8,8,(1,2,3,4))); (mod/'gfx/models/B/Same.dds').write_bytes(dds_bytes(8,8,(1,2,3,4))); (mod/'gfx/models/A/Clash.dds').write_bytes(dds_bytes(8,8,(1,2,3,4))); (mod/'gfx/models/B/Clash.dds').write_bytes(dds_bytes(8,8,(9,8,7,6))); (game/'gfx/models').mkdir(parents=True); (game/'gfx/models/Vanilla.dds').write_bytes(dds_bytes(8,8)); (d/'p.gfx').write_text('''objectTypes = { pdxmesh = { name = "probe_mesh" file = "gfx/models/Test/probe.mesh" scale = 1.0 animation = { id = idle type = probe_idle } meshsettings = { name = "ShapeA" index = 0 texture_diffuse = "Local.dds" texture_normal = "MissingNorm.dds" texture_specular = "Clash.dds" shader = PdxMeshShip } meshsettings = { name = "ShapeB" index = 0 texture_diffuse = "Same.dds" texture_normal = "Vanilla.dds" texture_specular = "MissingSpec.dds" shader = PdxMeshShip } meshsettings = { name = "ShapeC" index = 0 texture_diffuse = "MissingDiff.dds" texture_normal = "Same.dds" texture_specular = "Vanilla.dds" shader = PdxMeshShip } } }''',encoding='utf-8')
+        (d/'p.asset').write_text('''animation = { name = probe_idle file = probe.anim } entity = { name = "probe_entity" pdxmesh = "probe_mesh" scale = 0.5 default_state = idle locator = { name = "root" position = { 1 2 3 } } state = { name = idle animation = idle looping = yes } state = { name = dying looping = no } }''',encoding='utf-8'); return mod,game,d
+    def test_resolution_missing_ambiguity_identical_duplicates_and_unused(self):
+        with temp() as td:
+            mod,game,d=self.make_mod(td); r=inspect_model_package(d/'p.gfx',mod,game); self.assertEqual(r['summary']['meshes'],1); self.assertEqual(r['summary']['meshsettings'],3); self.assertEqual(r['summary']['unique_textures'],7); self.assertEqual(r['summary']['missing_textures'],3); self.assertEqual(r['summary']['ambiguous_unique_names'],1); self.assertEqual(r['summary']['dds_errors'],0); self.assertEqual(r['unused_local_textures'],['unused.dds']); rows={x['name']:x for x in r['settings']}; self.assertEqual(rows['ShapeA']['textures']['texture_diffuse']['status'],'local'); self.assertEqual(rows['ShapeB']['textures']['texture_diffuse']['status'],'mod'); self.assertTrue(rows['ShapeB']['textures']['texture_diffuse'].get('identical_duplicates')); self.assertEqual(rows['ShapeA']['textures']['texture_specular']['status'],'ambiguous'); self.assertEqual(rows['ShapeB']['textures']['texture_normal']['status'],'vanilla'); self.assertEqual({x['name'] for x in r['missing']},{'MissingNorm.dds','MissingSpec.dds','MissingDiff.dds'})
+    def test_asset_parse_links_meshes_anim_and_locators(self):
+        with temp() as td:
+            mod,game,d=self.make_mod(td); (d/'probe.anim').write_bytes(b'fixture'); r=inspect_asset_package(d/'p.asset',mod,game); self.assertEqual(r['summary'],{'entities':1,'animations':1,'unresolved_pdxmesh':0,'unresolved_animations':0}); e=r['entities'][0]; self.assertEqual((e['name'],e['scale'],e['locators'][0]['position'],len(e['states'])),('probe_entity',0.5,[1.0,2.0,3.0],2))
+        # traversal catches missing mesh/animation references
+        with temp() as td:
+            mod,game,d=self.make_mod(td); (d/'p.asset').write_text('animation = { name = gone file = nofile.anim } entity = { name = ghost pdxmesh = absent_mesh }'); r=inspect_asset_package(d/'p.asset',mod,game); self.assertEqual(r['summary']['unresolved_pdxmesh'],1); self.assertEqual(r['summary']['unresolved_animations'],1)
+    @unittest.skipUnless(HAS_MAGICK,'ImageMagick required for compressed candidate output')
+    def test_cli_candidates_writes_only_to_explicit_output(self):
+        with temp() as td:
+            mod,game,d=self.make_mod(td); out=Path(td)/'candidates'; rc=cli_main(['textures','candidates','--gfx',str(d/'p.gfx'),'--mod-root',str(mod),'--game-root',str(game),'--out-dir',str(out),'--size','32']); self.assertEqual(rc,0); report=json.loads((out/'candidates.json').read_text(encoding='utf-8')); self.assertEqual(len(report['candidates']),3); self.assertTrue(all(x['status']=='candidate_not_installed' for x in report['candidates'])); self.assertFalse((d/'MissingNorm.dds').exists()); self.assertEqual({x['slot'] for x in report['candidates']},{'normal','specular','diffuse'})
+
+class DefinitionTests(unittest.TestCase):
+    def manifest(self):
+        return {'prefix':'probe','pdxmesh':'probe_mesh','mesh_file':'gfx/models/Test/probe.mesh','gfx_file':'gfx/models/Test/probe.gfx','entity':'probe_entity','asset_file':'gfx/models/Test/probe.asset','scale':0.25,'meshsettings':[{'name':'ShapeA','index':0,'shader':'PdxMeshShip','texture_diffuse':'Local.dds','texture_normal':'Normal.dds','texture_specular':'Spec.dds'}],'gfx_animations':[{'id':'idle','type':'probe_idle'}],'animation_definitions':[{'name':'probe_idle','file':'probe_idle.anim'}],'states':[{'name':'idle','animation':'idle','looping':True}],'locators':[{'name':'root','position':[0,0,0],'rotation':[0,0,0]}]}
+    def test_roundtrip_generation_and_conflict_protection(self):
+        with temp() as td:
+            out=Path(td)/'stage'; r=build_package(out,self.manifest()); self.assertEqual(len(r['files']),2); m=parse_gfx(out/'gfx/models/Test/probe.gfx')[0]; self.assertEqual((m.name,m.file,len(m.meshsettings),m.animations[0]['type']),('probe_mesh','gfx/models/Test/probe.mesh',1,'probe_idle')); self.assertEqual(m.meshsettings[0].textures,{'texture_diffuse':'Local.dds','texture_normal':'Normal.dds','texture_specular':'Spec.dds'}); entities,anims=parse_asset(out/'gfx/models/Test/probe.asset'); self.assertEqual(entities[0].name,'probe_entity'); self.assertEqual(entities[0].states[0]['animation'],'idle'); self.assertEqual(anims,{'probe_idle':'probe_idle.anim'}); self.assertRaises(FileExistsError,build_package,out,self.manifest()); self.assertEqual(len(build_package(out,self.manifest(),force=True)['files']),2)
+    def test_invalid_ids_package_traversal_and_bad_scale(self):
+        self.assertRaises(ValueError,render_gfx,'bad name','x.mesh',[]); self.assertRaises(ValueError,render_asset,'x','y',states=[{'name':'bad state'}])
+        with temp() as td:
+            m=self.manifest(); m['gfx_file']='../escape.gfx'; self.assertRaises(ValueError,build_package,Path(td),m)
+    def test_manifest_from_gfx_uses_animation_file_mapping(self):
+        with temp() as td:
+            mod,game,d=AssetTests.make_mod(self,td); (d/'probe.anim').write_bytes(b'fixture'); m=manifest_from_gfx(d/'p.gfx','safe',asset_path=d/'p.asset'); self.assertEqual(m['pdxmesh'],'safe_mesh'); self.assertEqual(m['gfx_animations'],[{'id':'idle','type':'safe_probe_idle'}]); self.assertEqual(m['animation_definitions'],[{'name':'safe_probe_idle','file':'probe.anim'}]); self.assertEqual(m['meshsettings'][0]['texture_diffuse'],'Local.dds'); self.assertEqual(m['states'][0]['animation'],'idle')
+
+class StagingTests(unittest.TestCase):
+    def test_stage_copies_resolved_dependencies_and_reports_hashes(self):
+        import zipfile
+        from pdxflow.staging import build_staging_mod
+        with temp() as td:
+            td=Path(td); src=td/'sources'; src.mkdir(); (src/'probe.mesh').write_bytes(b'MESH'); (src/'probe_idle.anim').write_bytes(b'ANIM')
+            for n in ('Local.dds','Normal.dds','Spec.dds'): (src/n).write_bytes(dds_bytes(4,4,(5,6,7,8)))
+            m=DefinitionTests.manifest(self); out=td/'stage'; r=build_staging_mod(out,m,src/'probe.mesh',{n:src/n for n in ('Local.dds','Normal.dds','Spec.dds')},{'probe_idle.anim':src/'probe_idle.anim'},archive=True)
+            self.assertEqual(len(r['copied']),5); self.assertTrue((out/'gfx/models/Test/probe.mesh').is_file());
+            self.assertTrue((out/'gfx/models/Test/textures/Local.dds').is_file()); self.assertTrue((out/'gfx/models/Test/probe_idle.anim').is_file()); self.assertTrue((out/'descriptor.mod').is_file()); self.assertTrue(Path(r['archive']['path']).is_file()); self.assertEqual(len(zipfile.ZipFile(r['archive']['path']).namelist()),8); self.assertFalse((src/'__never_touched').exists())
+            self.assertRaises(FileExistsError,build_staging_mod,out,m,src/'probe.mesh',{n:src/n for n in ('Local.dds','Normal.dds','Spec.dds')},{'probe_idle.anim':src/'probe_idle.anim'})
+    def test_stage_missing_dependency_leaves_no_partial_output(self):
+        from pdxflow.staging import build_staging_mod
+        with temp() as td:
+            td=Path(td); src=td/'sources'; src.mkdir(); (src/'probe.mesh').write_bytes(b'MESH'); out=td/'stage'; self.assertRaises(FileNotFoundError,build_staging_mod,out,DefinitionTests.manifest(self),src/'probe.mesh',{'Local.dds':src/'Local.dds'},{}); self.assertFalse(out.exists())
+
+if __name__=='__main__': unittest.main(verbosity=2)
