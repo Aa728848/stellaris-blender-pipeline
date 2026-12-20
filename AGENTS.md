@@ -4,7 +4,7 @@
 
 ## 1. 项目是什么
 
-- 本仓库是 Axis-qc `io_pdx_mesh_for_blender` 的 GPL-3.0-or-later 分叉，包含可交互的 Blender 插件与独立的 `pdxflow` Python/Blender/ImageMagick 自动化层。
+- 本仓库是 Axis-qc `io_pdx_mesh_for_blender` 的 GPL-3.0-or-later 分叉，包含可交互的 Blender 插件与独立的 `pdxflow` Python/Blender/ImageMagick 自动化层。后者既处理已有 Stellaris 资产，也能从普通 OBJ/FBX 与未处理贴图按声明式配方制作并暂存新模型。
 - `pdxflow` 以独立 GitHub tag / Release 发布，不是 `cwtools-mcp` 的 npm 包、工具注册项或 VSIX 依赖，不把长流程塞进 MCP 或扩展。CWTools 扩展负责交互预览与静态检查。
 - 实现原则：先读取事实 → 在显式新目录生成 → 用门禁拒绝不可靠结果 → 重新导入/解析验收 → 如实报告已验证与未验证范围。
 - AI Skill 是工作入口，不是另一个执行引擎：命令和测试才是能力证据；不要只改 Skill 文案就声称新增了生产能力。
@@ -17,12 +17,15 @@
 | `pdxflow/shaders.py` | 经验证的 shader profile、预览保真标签、strict/keep 策略 |
 | `pdxflow/dds.py` | DDS 读写、法线/高光打包与解码、占位候选 |
 | `pdxflow/generative.py` | 可选外部图像提供方协议、技术 QA、评审与晋升门禁 |
+| `pdxflow/source_pipeline.py` | OBJ/FBX 配方校验、raw 贴图处理、源构建编排、定义与暂存、再导入验收 |
 | `pdxflow/blender_worker.py` | 隔离 Blender 进程内的材质图、检查、夹具和导出动作 |
 | `pdxflow/cli.py` | 所有公开命令、参数与报告入口 |
 | `pdxflow/cwtools.py` | 定位父仓库并调用 CWTools 无界面解析器 |
 | `tests/test_pdxflow.py` | 主机单测，含通道、Skill 与文档打包检查 |
+| `tests/test_source_pipeline.py` | 配方契约与真实 OBJ/FBX 源模型回归（Blender/ImageMagick 缺失时明确跳过） |
 | `tools/qualify.py` | 插件原基线 release/animation 回归 |
 | `docs/pipeline.md` | `pdxflow` 命令、公式、边界、实测与发布说明的权威详表 |
+| `docs/source-ingestion.md` | OBJ/FBX 配方的输入、处理、定位器/绑定/动画传递、输出与未保证范围 |
 | `docs/blender-addon.md` / `.en.md` | 插件完整功能、修复、粒子预览与已知限制 |
 | `使用注意事项.md` | 操作经验、排错与验收陷阱 |
 | `.agents/skills/stellaris-blender-pipeline/` | AI 主入口及安装、贴图/shader、模型/动画/蒙皮参考 |
@@ -76,16 +79,23 @@ python -m pdxflow doctor
 
 - 新进程 `--factory-startup --background` 隔离运行；不装插件到用户 Blender 配置，不写用户配置；临时模块加载/日志按 worker 管理。
 - 预览材质保留导出器需要的 `shader`、图像节点与自定义属性。gfx 设置名与二进制 shape tag 不一致时，只在该导入 shader 唯一对应一条设置才回退；多个候选绝不猜。
-- `blender inspect` 报告用于事实：网格/顶点/面、UV/材质图像、armature/骨名、locale、每网格材质槽与权重覆盖。没有专用命令的通用建模、重拓扑、自动创建 rig、权重绘制、重新绑定、locator 增删改，必须明确说未支持；不能在文档或汇报里暗示已自动完成。
+- `blender inspect` 报告用于事实：网格/顶点/面、UV/材质图像、armature/骨名、locale、每网格材质槽与权重覆盖。没有专用命令的通用建模、重拓扑、自动创建 rig、权重绘制、重新绑定或修改已有资产的 locator，必须明确说未支持（`source` 只按配方为新资产创建 locator）；不能在文档或汇报里暗示已自动完成。
 - `qualify_multi_material_skin` 是 test-only 夹具入口：真实头像 rig 拆第二材质槽证明原生导出/再导入保留 12 槽和权重。不得把它宣传成任意复杂模型都能自动编辑。
 
-### 4.5 动画通道保真
+### 4.5 OBJ/FBX 源模型配方
+
+- `source probe` 只读报告实际材质名、armature/骨、Action 与 EMPTY；`source build --recipe` 只写新/空输出目录，支持 `.obj`、`.fbx`。未知字段、危险标识符、缺文件/映射、未知 shader、错误 profile 槽位、缺 fps 或不存在动作/骨都拒绝。
+- 配方显式映射：raw diffuse 用 `convert`；标准切线 RGB normal(+可选 emissive) 用 `pack_normal`；粗糙度/金属度/faction mask/specular strength 用 `pack_specular`。PBR 可接受 normal/specular，plain additive/portrait 只接受且必须给 diffuse；不要把最终 PDX normal/spec 再喂给 raw 打包器。
+- Worker 用 stock Blender 导入，将源材质槽替换为 profile-aware PDX 材质；定位器坐标是 Blender 世界坐标，可静态或绑定已有骨；FBX 已有 armature、vertex groups、weights、Armature modifier 与 Action 由原生导出，不自动补骨架/权重/动画。`ignore_source_empties` 才丢弃源 EMPTY。
+- `source build` 生成 `mod/`、新前缀 `.gfx/.asset`、`manifest.json`、报告并可归档；独立 Blender 再导入校验几何/材质/权重/locator/首条动画，可选 CWTools。当前实测为合成纹理 OBJ（静态/2 locator）和 Blender 生成二骨蒙皮+旋转动作 FBX；不得扩大为任意 DCC rig/动画兼容或游戏侧注册已验收。真实游戏中的 entity/pdxmesh 接线、灯光观感与动作仍需人工接受。
+
+### 4.6 动画通道保真
 
 - 导入保存原通道标志到 rig 自定义属性 `io_pdx_anim_channels`（JSON）；导出仅在源标志存在或采样数值明显变化时写轨。t/q 容差 `1e-6`，s 容差 `1e-5`；四元数比较考虑符号等价。不要无故放宽阈值把真实运动抹掉。
 - 验收同时看通道布局与语义数值：实测 Xyston closing 恢复 `joint6:q`、7,335 字节与源同大小，旋转最大误差约 `8.94e-8`；但仍有浮点/四元数序列化差异，不承诺二进制逐字节一致。修改后重跑真实往返与 CWTools。
 - 未验证的骨骼数量、重名骨、约束、密集关键帧、手写动画可能不同；没有新证据不要扩大保证。
 
-### 4.6 CWTools 与验收声明
+### 4.7 CWTools 与验收声明
 
 - `cwtools-check` 复用父仓库 `client/webview/pdxMeshParser.ts` 无界面解析；可自动定位子模块相对父路径，独立检出用 `PDXFLOW_CWTOOLS_ROOT`/`--cwtools-root`。它不启动 MCP 服务。
 - 区分四类证据：主机单测、Blender 往返/预览、CWTools 解析与合成夹具、真实游戏观感。没有实际启动游戏并提供结果时，永远不写“实机通过”。
@@ -98,7 +108,8 @@ python -m pdxflow doctor
 | 纯文档、徽章、Skill 或版本 | `python -m unittest discover -s tests -v`；链接/XML/版式检查由单测覆盖 |
 | DDS/生成候选/CLI 主机逻辑 | 主机全套 + 受影响真实资产或合成集成；报告格式/错误路径 |
 | shader/profile/worker 材质 | 主机全套 + 受影响真实原版/样本重建 + `cwtools-check`；声明保真等级 |
-| `pdx_blender` 或 worker 导出 | 主机全套 + `tools/qualify.py` release/animation + 真实动画/网格往返数值 |
+| `pdx_blender`、worker 材质或导出 | 主机全套 + `tools/qualify.py` release/animation + 真实动画/网格往返数值 |
+| `source_pipeline` 配方/纹理/新资产导出 | 主机全套（含真实 OBJ/FBX 集成测试）+ CWTools 再解析；改动共享导出器也跑原 Blender 基线 |
 | 发布 | 见下节；不发布未提交/未推送内容 |
 
 测试新增应断言可见契约（通道数值、strict 拒绝、评审门禁、通道布局、文档相对链接等），避免只测实现细节。验收计数写入 `CHANGELOG.md`；本文件不固定测试数量。
@@ -127,7 +138,7 @@ python -m pdxflow doctor
 
 - 主要公开文档都以 `<div align="center">` 的 H1、加粗一句摘要、副标题、Home/相关指南/许可徽章开头；随后是一句引用式定位、`## 本页导读`/`At a glance`表，再进入正文。
 - 长内容分组，短段落优先；并列事实/参数/验证结果用表格；步骤用编号，陷阱用短列表或引用。标题表达用户问题或主题，不只显示字段名堆叠。
-- 细节位置：`docs/pipeline.md`（自动化权威详表）、`docs/blender-addon.md`/`.en.md`（插件完整说明）、`使用注意事项.md`（按模型动画/粒子/界面/验收分组）、`docs/qualification.md`（原始基线）。
+- 细节位置：`docs/pipeline.md`（自动化权威详表）、`docs/source-ingestion.md`（OBJ/FBX 配方与证据）、`docs/blender-addon.md`/`.en.md`（插件完整说明）、`使用注意事项.md`（按模型动画/粒子/界面/验收分组）、`docs/qualification.md`（原始基线）。
 - 保持已有事实与限制：压缩排版不能悄悄删去“未实测”“近似”“没有专用命令”等句子。当前主要公开文档为中文，插件指南双语；新增长篇面向用户文档尽量同步英文或明确语言。
 
 ### 7.3 CHANGELOG：先总览，再分组条目
@@ -141,11 +152,11 @@ python -m pdxflow doctor
 - 总览图源在 `docs/assets/pdxflow-overview.svg`，仅用原创矢量图形/本机字体，不引入第三方截图。深蓝渐变 `#101827/#172338/#102b30`、金色 `#f6c453`、青绿 `#57d6c4`；五卡流程字数保持短且不碰箭头。
 - 改 SVG 后用 XML 解析验证，并实际栅格化检查（本机 `magick -background none docs/assets/pdxflow-overview.svg artifacts/overview-preview.png` 后用看图工具检查）；渲染预览在忽略的 `artifacts/`，提交的是 SVG 源。
 - 相对链接以所在文件为基准（`docs/` 内回首页用 `../readme.md`，回 Skill 用 `../.agents/...`）；移动章节时同步修链接。外链徽章/图片正常保留。
-- 回归由 `DocumentationLayoutTests` 验证两语言 README、CHANGELOG、使用注意事项、流水线、验收基线与双语插件指南的居中页头、shields 徽章、全部相对链接与 SVG XML 合法性；`SkillPackagingTests` 验证 Skill 引用与边界。改版式时同步更新测试。
+- 回归由 `DocumentationLayoutTests` 验证两语言 README、CHANGELOG、使用注意事项、流水线、源模型导入、验收基线与双语插件指南的居中页头、shields 徽章、全部相对链接与 SVG XML 合法性；`SkillPackagingTests` 验证 Skill 引用与边界。改版式时同步更新测试。
 
 ## 8. Skill 维护
 
-- 主入口 `.agents/skills/stellaris-blender-pipeline/SKILL.md` 只做分流、授权、通用工作方式和红线；详细流程放 `references/installation.md`、`textures-and-shaders.md`、`model-animation.md`，按需加载。
+- 主入口 `.agents/skills/stellaris-blender-pipeline/SKILL.md` 只做分流、授权、通用工作方式和红线；详细流程放 `references/installation.md`、`textures-and-shaders.md`、`model-animation.md`、`source-ingestion.md`，按需加载。
 - Skill 描述同时覆盖英文触发词与中文资产词（模型、贴图、动画、定位器、蒙皮、绑定）。新增命令先有真实 CLI 与测试，再写入 Skill；未支持的自动绑定、权重绘制、locator 编辑必须继续明确为未支持。
 - 移动参考文件或改相对路径后跑主机测试；Skill 是操作知识，不承诺自动授予终端、文件或安装权限。
 

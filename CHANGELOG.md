@@ -16,10 +16,41 @@
 
 | 版本 | 主题 | 要点 |
 | --- | --- | --- |
+| **0.3.0** | 普通模型导入 | OBJ/FBX + 原始贴图 → PDX DDS、材质、定位器、已有绑定/动画、原生导出与暂存 mod |
 | **0.2.3** | 开发约定 | 新增公开 `AGENTS.md`：资产契约、验证矩阵、发布顺序与文档样式 |
 | **0.2.2** | 文档与视觉入口 | 双语首页改版；插件长文迁入独立文档；全部文档统一页头与导航 |
 | **0.2.1** | AI Skill 工作流 | 安装、贴图、模型、动画、定位器、蒙皮与绑定按需读取 |
 | **0.2.0** | 首个公开硬化版本 | 真实 shader 通道、候选评审门禁、蒙皮夹具、动画通道保真 |
+
+## 0.3.0 — 2026-12-20
+
+> 新资产制作能力：把普通 OBJ/FBX 与未处理贴图接入同一条可审计流水线。仍以独立源码/Release 发布，不属于 cwtools-mcp。
+
+### 源模型与配方
+
+- 新增 `pdxflow source probe --input MODEL.obj|MODEL.fbx`：隔离 Blender 5.3.1 只读报告网格、实际材质名、armature/骨、Action 与 EMPTY。
+- 新增 `pdxflow source build --recipe recipe.json --out-dir NEW_DIR [--archive] [--save-blend] [--cwtools-root ROOT]`；JSON 配方显式声明输入、prefix、实际源材质到受验证 shader 的映射、raw 贴图、locator、armature、Action 与可选 states/fps，严格拒绝未知字段、错槽位、缺文件/映射/fps。
+- raw diffuse 自动转 BC3/DXT5 全 mip；标准切线 RGB normal（可选灰度 emissive）重排为 PDX G/A/B；roughness/metalness/faction mask/specular strength 打包为 PDX R/G/B/A。additive/portrait 仅接受且必须提供 diffuse，不乱套 PBR。
+- 普通源网格材质槽替换为 profile-aware 预览图；可新增静态或绑定已有骨的 locator（Blender 世界坐标，名称冲突/缺骨拒绝）；`ignore_source_empties` 可丢弃 FBX 自带 Empty。
+- FBX 已有的 armature、vertex groups、weights、Armature modifier 与 Action 经 Blender 原生导出；不自动创建绑定、补权重、生成或修复动画。
+- 生成新前缀的 `mod/`、`.gfx/.asset/.mesh/.anim/.dds`、`descriptor.mod`、manifest、处理与哈希报告，可选 zip；独立再导入验证，指定 CWTools root 时同步解析。暂存不等于安装或游戏内实机通过。
+
+### 验证摘要
+
+| 验证项 | 结果 |
+| --- | --- |
+| 主机 + 真实源集成 | 26 tests passed（真实 OBJ/FBX 两项需要 Blender 5.3.1 与 ImageMagick，本地实际执行不跳过） |
+| 合成 OBJ + 7 张 raw PNG | 1 材质生成 diffuse/normal/specular 三张 BC3 DXT5 全 mip；导出再导入 4 顶点/2 三角面/1 材质；2 locator 保留；CWTools 1 shape、2 triangles、2 locators |
+| 合成二骨蒙皮 + 旋转 FBX | 导入 8 顶点全部加权、2 骨；导出再导入 24 顶点/12 三角面、全部加权、最多1影响；`muzzle_glow` 绑定 `gun`、`vent` 静态，位置保留；recoil 31 samples、30 fps、`gun:q`；CWTools 2 bones、2 locators、12 triangles、同动画概要 |
+| 原 Blender 基线 | `python tools/qualify.py`：release 16 passed / 0 failed、animation 56 passed / 0 failed；CLI FBX 构建加 `--cwtools-root` 实测 `cwtools_ok=true` |
+
+### 明确未包含
+
+- 不会从无骨架 OBJ 自动生成 rig/权重，不保证任意 FBX 约束、分层 Action、多骨架、多动画切换或商业 DCC 兼容。
+- 生成的是通用新前缀暂存定义；没有宣称已经完成真实 Stellaris 舰船注册、槽位、AI、灯光观感或实机动画验收。
+- 不直接接受已打包 PDX normal/specular DDS 作为 raw 输入；不会二次解包或自动翻法线方向；不做通用建模/拓扑修复。
+
+详见 [OBJ/FBX 源模型导入](docs/source-ingestion.md) 与 [流水线说明](docs/pipeline.md)。
 
 ## 0.2.3 — 2026-12-20
 

@@ -2,9 +2,9 @@
 
 # Stellaris Blender Pipeline
 
-**在 Blender 里处理模型与动画，用可验证的流程完成贴图、重建、导出与验收。**
+**从 OBJ/FBX 和原始贴图出发，或用已有 Blender 资产，把每个模型做成可验证的群星资产。**
 
-模型、贴图、动画、定位器、骨架与蒙皮，从盘点到交付都有据可查。
+贴图打包、材质、定位器、已有绑定与动画、原生导出和暂存验收，一条有据可查的流程。
 
 [![简体中文](https://img.shields.io/badge/lang-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-red.svg)](readme.md)
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](readme.en.md)
@@ -22,7 +22,7 @@
 | 入口 | 适合做什么 |
 | --- | --- |
 | **Blender 插件** `io_pdx_mesh for Blender` | 在侧栏浏览游戏与 mod 资产，导入、编辑并导出模型、骨骼动画、定位器和粒子预览。 |
-| **自动化层** `pdxflow` | 用确定性 CLI 盘点缺口、处理 DDS、重建预览材质、导出网格/动画、暂存独立 mod，并调用 CWTools 再验收。 |
+| **自动化层** `pdxflow` | 接收 OBJ/FBX 与原始贴图，按显式配方处理 DDS、材质、定位器、已有 rig/动画并生成暂存 mod；也盘点或重建已有 Stellaris 资产，调用 CWTools 再验收。 |
 | **AI Skill** `stellaris-blender-pipeline` | 用自然语言交代资产目标；AI 按任务读取安装、贴图、模型、动画与蒙皮流程，执行命令并汇报证据。 |
 
 ## 安装
@@ -50,7 +50,7 @@ AI 会按[技能入口](.agents/skills/stellaris-blender-pipeline/SKILL.md)选�
 
 ## 为什么可以信
 
-- **真实往返，不只是看一眼。** 重建后的舰船、原版加法光网格和头像通过 Blender 原生导出及 CWTools 解析；关闭动画保留 `joint6:q` 通道布局和原文件大小。
+- **从原始模型开始也能验收。** 带原始贴图的 OBJ 生成新暂存 mod；带二骨蒙皮和动画的 FBX 导出后再导入，保留权重、动画通道与定位器，并由 CWTools 解析；原有舰船、加法光和头像重建也通过真实往返。
 - **近似会明确标注。** PBR 通道按原版 HLSL 核对；加法光、头像和 Blender 光照仍明确标为近似。未知 shader 默认拒绝。
 - **证据可复查。** 主机测试、数值误差、蒙皮夹具和尚未完成的游戏内验收都记录在[流水线文档](docs/pipeline.md)与[变更日志](CHANGELOG.md)。
 
@@ -59,6 +59,7 @@ AI 会按[技能入口](.agents/skills/stellaris-blender-pipeline/SKILL.md)选�
 | 文档 | 说明 |
 | --- | --- |
 | [pdxflow 流水线](docs/pipeline.md) | 命令地图、通道公式、shader profile、生成候选门禁、发布与实测边界 |
+| [从 OBJ / FBX 制作资产](docs/source-ingestion.md) | 配方字段、原始贴图处理、材质/定位器/绑定的映射、输出与实机边界 |
 | [Blender 插件详解](docs/blender-addon.md) | 模型与粒子预览、动画/定位器修复、已知限制、版本与致谢 |
 | [使用注意事项](使用注意事项.md) | 导出勾选、骨名、坐标轴、帧率、粒子字段与游戏内排查 |
 | [AI Skill](.agents/skills/stellaris-blender-pipeline/SKILL.md) | AI 的任务分流、安装/贴图/模型动画流程与红线 |

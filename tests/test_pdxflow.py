@@ -152,7 +152,7 @@ class SkillPackagingTests(unittest.TestCase):
 class DocumentationLayoutTests(unittest.TestCase):
     def test_public_docs_share_landing_layout_and_have_valid_relative_links(self):
         root=Path(__file__).resolve().parents[1]; import re, xml.etree.ElementTree as ET
-        pages=('readme.md','readme.en.md','CHANGELOG.md','使用注意事项.md','docs/pipeline.md','docs/qualification.md','docs/blender-addon.md','docs/blender-addon.en.md')
+        pages=('readme.md','readme.en.md','CHANGELOG.md','使用注意事项.md','docs/pipeline.md','docs/source-ingestion.md','docs/qualification.md','docs/blender-addon.md','docs/blender-addon.en.md')
         for rel in pages:
             page=root/rel; text=page.read_text(encoding='utf-8'); self.assertTrue(text.startswith('<div align="center">'),rel); self.assertIn('https://img.shields.io/',text,rel)
             links=re.findall(r'\[[^]]*\]\(([^)]+)\)',text)+re.findall(r'<img[^>]+src="([^"]+)"',text)

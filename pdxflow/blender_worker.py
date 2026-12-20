@@ -179,8 +179,119 @@ def _split_skinned_materials_fixture():
         o.data.update(); return {'object':o.name,'material_slots':[m.name for m in o.data.materials],'polygons_per_slot':[sum(1 for p in o.data.polygons if p.material_index==i) for i in range(len(o.data.materials))],'vertex_groups':len(o.vertex_groups),'weighted_vertices':sum(1 for v in o.data.vertices if len(v.groups)>0),'armature_modifiers':sum(1 for m in o.modifiers if m.type=='ARMATURE')}
     raise RuntimeError('no skinned single-material object with at least four polygons found for multi-material fixture')
 
+def _import_source(job):
+    """Import an ordinary Wavefront OBJ or binary/ASCII FBX through stock Blender operators."""
+    from io_pdx_mesh.pdx_blender.blender_import_export import export_meshfile  # prove addon enabled before import
+    _clear_scene(); source=Path(job['input']).resolve()
+    if not source.is_file(): raise FileNotFoundError('source model not found: '+str(source))
+    fmt=job.get('format')
+    if fmt=='obj': status=bpy.ops.wm.obj_import(filepath=str(source))
+    elif fmt=='fbx': status=bpy.ops.import_scene.fbx(filepath=str(source))
+    else: raise ValueError('source format must be obj or fbx')
+    if 'FINISHED' not in status: raise RuntimeError(f'Blender {fmt} import did not finish: {status}')
+    bpy.context.view_layer.update(); return status
+
+def _source_rig(job,required=False):
+    rigs=[o for o in bpy.context.scene.objects if o.type=='ARMATURE']; wanted=job.get('armature')
+    if wanted:
+        matches=[o for o in rigs if o.name==wanted]
+        if len(matches)!=1: raise RuntimeError(f"source armature {wanted!r} not found exactly once; available: {[o.name for o in rigs]}")
+        return matches[0]
+    if len(rigs)==1: return rigs[0]
+    if required or len(rigs)>1: raise RuntimeError(f"source has {len(rigs)} armatures; specify recipe armature explicitly; available: {[o.name for o in rigs]}")
+    return None
+
+def _source_materials(job,result):
+    from io_pdx_mesh.pdx_blender.blender_import_export import get_material_shader
+    configs={c['source']:c for c in job.get('materials') or []}; default=next((c for c in configs.values() if c['name']==job.get('default_material')),None); built={}; records=[]
+    def target_for(cfg):
+        if cfg['name'] not in built:
+            profile=require_profile(cfg['shader'],'strict'); mat=bpy.data.materials.new('PDXmat_'+cfg['name']); info=_make_preview_material(mat,cfg,profile); built[cfg['name']]=(mat,info)
+        return built[cfg['name']]
+    meshes=[o for o in sorted(bpy.context.scene.objects,key=lambda x:x.name) if o.type=='MESH']
+    if not meshes: raise RuntimeError('source import produced no mesh objects')
+    for o in meshes:
+        current=[slot.material for slot in o.material_slots]
+        if not current or all(m is None for m in current):
+            if default is None: raise RuntimeError(f"mesh {o.name!r} has no material and recipe.default_material is not set")
+            current=[default]
+        for idx,mat in enumerate(list(o.material_slots)):
+            source=mat.material.name if mat.material is not None else None
+            if source is None:
+                if default is None: raise RuntimeError(f"mesh {o.name!r} has an empty material slot and recipe.default_material is not set")
+                cfg=default
+            elif source in configs: cfg=configs[source]
+            else: raise RuntimeError(f"source material {source!r} on {o.name!r} is not mapped; add it to recipe.materials or fix the source name; available recipe sources: {sorted(configs)}")
+            target,info=target_for(cfg); mat.material=target; records.append({'object':o.name,'slot':idx,'source_material':source,'setting':cfg['name'],**info})
+        if not list(o.material_slots):
+            cfg=current[0]; target,info=target_for(cfg); o.data.materials.append(target); records.append({'object':o.name,'slot':0,'source_material':None,'setting':cfg['name'],**info})
+    return records
+
+def _source_locators(job,result):
+    rig=_source_rig(job,False); added=[]
+    from mathutils import Vector,Quaternion,Matrix
+    for loc in job.get('locators') or []:
+        name=loc['name']
+        if name in bpy.context.scene.objects: raise RuntimeError(f'locator name collides with imported or authored object: {name}')
+        rot=Quaternion(loc['rotation_wxyz']) if loc.get('rotation_wxyz') else Quaternion((1,0,0,0)); rot.normalize()
+        pos=Vector(loc['position']); obj=bpy.data.objects.new(name,None); bpy.context.scene.collection.objects.link(obj); obj.rotation_mode='QUATERNION'; obj.rotation_quaternion=rot; obj.location=pos
+        if loc.get('bone'):
+            if rig is None: raise RuntimeError(f'locator {name!r} requests bone {loc["bone"]!r} but source has no unique armature')
+            if loc['bone'] not in rig.data.bones: raise RuntimeError(f'locator {name!r}: bone {loc["bone"]!r} not found; available: {[b.name for b in rig.data.bones]}')
+            obj.parent=rig; obj.parent_type='BONE'; obj.parent_bone=loc['bone']; bpy.context.view_layer.update(); obj.matrix_world=Matrix.Translation(pos) @ rot.to_matrix().to_4x4()
+        added.append({'name':name,'position':list(pos),'bone':loc.get('bone')})
+    bpy.context.view_layer.update(); return {'rig':rig.name if rig else None,'added':added}
+
+def _source_animations(job,result):
+    from io_pdx_mesh.pdx_blender.blender_import_export import export_animfile,action_frame_range
+    specs=job.get('animations') or []
+    if not specs: return []
+    rig=_source_rig(job,True); scene=bpy.context.scene; scene.render.fps=int(job['fps']); scene.render.fps_base=1.0
+    if rig.animation_data is None: rig.animation_data_create()
+    exported=[]
+    for spec in specs:
+        action=bpy.data.actions.get(spec['action'])
+        if action is None: raise RuntimeError(f"animation action {spec['action']!r} not found in imported source; available actions: {[a.name for a in bpy.data.actions]}")
+        rig.animation_data.action=action
+        # Layered actions in Blender 4.4+ need a compatible slot; imported FBX actions normally carry one.
+        if hasattr(rig.animation_data,'action_slot') and rig.animation_data.action_slot is None and getattr(action,'slots',None):
+            for slot in action.slots:
+                try: rig.animation_data.action_slot=slot; break
+                except Exception: continue
+        rng=action_frame_range(action); start=int(spec['frame_start']) if spec.get('frame_start') is not None else int(math.floor(rng[0])); end=int(spec['frame_end']) if spec.get('frame_end') is not None else int(math.ceil(rng[1]))
+        if end<start: raise RuntimeError(f"animation {spec['name']!r} has invalid frame range {start}..{end}")
+        for obj in bpy.context.selected_objects: obj.select_set(False)
+        rig.select_set(True); bpy.context.view_layer.objects.active=rig; scene.frame_start=start; scene.frame_end=end
+        out=Path(spec['out_anim']); out.parent.mkdir(parents=True,exist_ok=True); export_animfile(str(out),frame_start=start,frame_end=end,uniform_scale=True)
+        if not out.is_file(): raise RuntimeError(f'animation {spec["name"]!r} export produced no file')
+        exported.append({'name':spec['name'],'action':action.name,'rig':rig.name,'frame_start':start,'frame_end':end,'fps':job['fps'],'samples':end-start+1,'output':str(out),'bytes':out.stat().st_size})
+    return exported
+
+def _source_build(job,result):
+    _import_source(job); result['source_scene']=_inspect_scene()
+    if job.get('ignore_source_empties'):
+        for o in list(bpy.context.scene.objects):
+            if o.type=='EMPTY': bpy.data.objects.remove(o,do_unlink=True)
+    result['source_materials']=_source_materials(job,result)
+    result['locators']=_source_locators(job,result)
+    out_mesh=Path(job['out_mesh']); out_mesh.parent.mkdir(parents=True,exist_ok=True)
+    from io_pdx_mesh.pdx_blender.blender_import_export import export_meshfile
+    export_meshfile(str(out_mesh),exp_mesh=True,exp_skel=True,exp_locs=True,exp_selected=False); result['out_mesh']=str(out_mesh)
+    result['animations_exported']=_source_animations(job,result)
+    result['scene']=_inspect_scene()
+    if job.get('out_blend'):
+        Path(job['out_blend']).parent.mkdir(parents=True,exist_ok=True); bpy.ops.wm.save_as_mainfile(filepath=str(job['out_blend'])); result['out_blend']=str(job['out_blend'])
+
 def _execute(job,result):
-    _configure(job); _import(job); result['blender_version']=bpy.app.version_string
+    _configure(job); result['blender_version']=bpy.app.version_string
+    if job.get('action') in ('source-probe','source-build'):
+        if job['action']=='source-probe':
+            _import_source(job); result['scene']=_inspect_scene()
+            if job.get('out_blend'):
+                Path(job['out_blend']).parent.mkdir(parents=True,exist_ok=True); bpy.ops.wm.save_as_mainfile(filepath=str(job['out_blend'])); result['out_blend']=str(job['out_blend'])
+            return
+        _source_build(job,result); return
+    _import(job)
     if job.get('action')=='inspect': result['scene']=_inspect_scene(); _animation_roundtrip(job,result) if job.get('anim_file') else None; return
     applied=_apply_materials(job); result['materials']=applied
     if job.get('qualify_multi_material_skin'): result['qualification_fixture']=_split_skinned_materials_fixture()

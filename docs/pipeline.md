@@ -20,6 +20,7 @@
 
 | 你想了解 | 对应章节 |
 | --- | --- |
+| 如何把普通 OBJ/FBX 与原始贴图做成暂存 mod | 先看独立的[源模型导入](source-ingestion.md)，再按本页通道与验收边界核对 |
 | 如何发布、安装，和 CWTools/MCP 是什么关系 | 发布、安装与 CWTools 的关系 |
 | 有哪些命令、能自动做什么 | 命令地图 |
 | 法线、高光、金属度和自发光怎么编码 | 已核实的通道约定 |
@@ -50,6 +51,8 @@ $env:PDXFLOW_BLENDER = 'D:/Steam/steamapps/common/Blender/blender.exe'
 | 资产盘点 | `python -m pdxflow inspect-gfx --gfx FILE --mod-root MOD --out report.json` | 网格、材质映射、贴图分层解析、DDS 头/长度/哈希、缺失与歧义、未引用本地贴图 |
 | 定义盘点 | `python -m pdxflow inspect-asset --asset FILE --mod-root MOD --out report.json` | entity/state/animation 引用与 locator 清单 |
 | 整目录盘点 | `python -m pdxflow inspect-bundle --directory DIR --mod-root MOD --out-dir DIR` | 每个 gfx/asset 的独立报告和摘要 |
+| 普通模型探测 | `python -m pdxflow source probe --input MODEL.obj|MODEL.fbx --out report.json` | 源网格、材质名、armature/骨、Action 与 Empty；不写资产 |
+| 从源模型构建 | `python -m pdxflow source build --recipe recipe.json --out-dir OUT [--archive] [--save-blend]` | raw 贴图转 PDX DDS，显式映射材质/定位器/已有 rig 与动画，原生导出、定义、暂存、再导入报告；见[源模型导入](source-ingestion.md) |
 | shader 约定 | `python -m pdxflow shader-info [--shader PdxMeshShip] [--out FILE]` | 已验证 profile、通道公式、预览近似与未模拟的运行时效果 |
 | 手工贴图转换 | `python -m pdxflow textures convert --input art.png --output Out.dds --format dxt5 --report r.json` | 压缩格式与完整 mip 链；编码结果不符即拒绝 |
 | 内置占位候选 | `python -m pdxflow textures candidates --gfx FILE --mod-root MOD --out-dir candidates` | 仅生成到显式候选目录的占位 DDS 和来源报告；不是成品美术，不改 mod |
@@ -92,6 +95,10 @@ $env:PDXFLOW_BLENDER = 'D:/Steam/steamapps/common/Blender/blender.exe'
 3. 成功只得到 `generation-report.json` 中 `generated_pending_review`，不生成也不安装 DDS。评审记录格式：`{"schema":1,"decisions":[{"target_name":"Hull.dds","approved":true,"reviewer":"作者或评审者","notes":"具体评审意见"}]}`。审批是自述记录，不是密码学身份或质量证明。
 4. `textures promote` 只处理明确 `approved=true`、评审人和 notes 非空且 PNG 哈希仍匹配的候选，压缩为指定 DDS（默认 BC3/DXT5 全 mip 链）到显式新目录，报告 `approved_candidate_packaged_not_installed`、评审者/记录与 DDS 哈希；未审、拒绝、变更或缺失的候选跳过。程序从不把候选装进源 mod。
 5. 晋升后的 DDS 仍需 `inspect-gfx`、暂存/安装评审和真实游戏接受。已有测试只证明外部命令桥、失败/纯色拦截、审核/晋升门禁；测试用合成梯度 PNG 提供方，不是生成模型，未做真实 AI 模型质量、风格一致性或实机验收。
+
+## 源模型导入（0.3.0）
+
+`source probe/build` 把普通 OBJ/FBX 与未处理贴图接入：配方显式映射材质、处理 PDX DDS、添加 locator、传递已有 FBX rig/蒙皮/Action，原生导出后生成 `.gfx/.asset` 并暂存、再导入。详细字段、验证数字与边界见[源模型导入](source-ingestion.md)。这项能力不替代现有 `.mesh` 重建，也不自动创建绑定或保证真实游戏注册/观感通过。
 
 ## 真实回归证据（0.2.0 硬化）
 

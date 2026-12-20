@@ -2,9 +2,9 @@
 
 # Stellaris Blender Pipeline
 
-**Work with models and animation in Blender. Ship textures, rebuilt materials and qualified exports with evidence.**
+**Start from OBJ/FBX with raw textures, or existing Blender assets. Build qualified Stellaris assets with evidence.**
 
-From inventory to delivery for models, textures, animation, locators, rigs and skinning.
+Texture packing, materials, locators, existing rigs and animation, native export and staged verification in one auditable flow.
 
 [![简体中文](https://img.shields.io/badge/lang-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-red.svg)](readme.md)
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](readme.en.md)
@@ -22,7 +22,7 @@ From inventory to delivery for models, textures, animation, locators, rigs and s
 | Entry point | What it is for |
 | --- | --- |
 | **Blender add-on** `io_pdx_mesh for Blender` | Browse game and mod assets in the sidebar, then import, edit and export models, skeletal animation, locators and particle previews. |
-| **Automation layer** `pdxflow` | Deterministic CLI for inventory and gaps, DDS work, profile-aware material rebuilds, mesh/animation export, independent mod staging and CWTools verification. |
+| **Automation layer** `pdxflow` | Accepts OBJ/FBX plus raw textures through an explicit recipe for DDS processing, materials, locators and existing rigs/animation, then stages a mod. Also inventories or rebuilds existing Stellaris assets and verifies with CWTools. |
 | **AI Skill** `stellaris-blender-pipeline` | Describe the asset goal in natural language. AI loads the relevant installation, texture, model, animation or skinning playbook, runs commands and reports evidence. |
 
 ## Installation
@@ -50,7 +50,7 @@ AI routes the request through the [skill entry](.agents/skills/stellaris-blender
 
 ## What backs the claims
 
-- **Real round trips, not just previews.** Rebuilt ship, vanilla additive mesh and portrait assets pass native Blender export and CWTools parsing. The closing clip keeps its `joint6:q` layout and original file size.
+- **Raw models can be qualified too.** A textured OBJ produces a new staged mod. An FBX with a two-bone skin and animation retains weights, animated channels and locators after export/reimport and passes CWTools. Rebuilt ship, vanilla additive and portrait assets also pass real round trips.
 - **Approximations are labelled.** PBR channels follow shipped HLSL; additive, portrait and Blender lighting remain explicitly approximate. Unknown shaders are refused by default.
 - **Evidence is reviewable.** Host tests, numerical error, the multi-material skin fixture and remaining in-game acceptance work are recorded in the [pipeline guide](docs/pipeline.md) and [changelog](CHANGELOG.md).
 
@@ -59,6 +59,7 @@ AI routes the request through the [skill entry](.agents/skills/stellaris-blender
 | Guide | Contents |
 | --- | --- |
 | [pdxflow pipeline](docs/pipeline.md) | Command map, channel equations, shader profiles, candidate gates, releases and qualification limits (Chinese) |
+| [From OBJ / FBX to Stellaris assets](docs/source-ingestion.md) | Recipe fields, raw texture processing, material/locator/rig mappings, outputs and in-game limits (Chinese) |
 | [Blender add-on guide](docs/blender-addon.en.md) | Model and particle preview, animation/locator fixes, known limits, version and credits |
 | [Usage notes](使用注意事项.md) | Export options, bone names, axes, frame rate, particle fields and in-game debugging (Chinese) |
 | [AI Skill](.agents/skills/stellaris-blender-pipeline/SKILL.md) | Task routing, installation, texture and asset workflows, safety rules (Chinese) |
