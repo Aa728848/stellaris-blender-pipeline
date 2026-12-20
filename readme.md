@@ -63,6 +63,7 @@ AI 会按[技能入口](.agents/skills/stellaris-blender-pipeline/SKILL.md)选�
 | [使用注意事项](使用注意事项.md) | 导出勾选、骨名、坐标轴、帧率、粒子字段与游戏内排查 |
 | [AI Skill](.agents/skills/stellaris-blender-pipeline/SKILL.md) | AI 的任务分流、安装/贴图/模型动画流程与红线 |
 | [验收基线](docs/qualification.md) | 插件原有 Blender release/animation 回归范围 |
+| [开发约定](AGENTS.md) | 全流程开发、验证、发布和文档样式规范 |
 | [更新日志](CHANGELOG.md) | 各版本新增、修正与未包含范围 |
 
 ## 许可与致谢

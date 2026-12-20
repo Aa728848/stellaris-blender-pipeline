@@ -63,6 +63,7 @@ AI routes the request through the [skill entry](.agents/skills/stellaris-blender
 | [Usage notes](使用注意事项.md) | Export options, bone names, axes, frame rate, particle fields and in-game debugging (Chinese) |
 | [AI Skill](.agents/skills/stellaris-blender-pipeline/SKILL.md) | Task routing, installation, texture and asset workflows, safety rules (Chinese) |
 | [Qualification baseline](docs/qualification.md) | Original Blender release and animation regression scope (Chinese) |
+| [Contributor guide](AGENTS.md) | Development contracts, verification, releases and documentation style (Chinese) |
 | [Changelog](CHANGELOG.md) | Additions, fixes and exclusions by version (Chinese) |
 
 ## License and credits

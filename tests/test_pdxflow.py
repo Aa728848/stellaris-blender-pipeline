@@ -162,4 +162,15 @@ class DocumentationLayoutTests(unittest.TestCase):
         self.assertIn('## 0.2.2',(root/'CHANGELOG.md').read_text(encoding='utf-8'))
         self.assertIsNotNone(ET.parse(root/'docs/assets/pdxflow-overview.svg').getroot())
 
+class ContributorGuideTests(unittest.TestCase):
+    def test_root_agents_guide_is_trackable_and_covers_the_development_contract(self):
+        root=Path(__file__).resolve().parents[1]; guide=root/'AGENTS.md'; text=guide.read_text(encoding='utf-8')
+        self.assertNotIn('AGENTS.md',(root/'.gitignore').read_text(encoding='utf-8').splitlines())
+        for phrase in ('GPL-3.0-or-later','cwtools-mcp','strict','keep','io_pdx_anim_channels','textures generate','installed=false','tools/qualify.py','gh release create','Nwflower/dsh-claude-style','E0A84B','DocumentationLayoutTests','没有专用命令','不承诺二进制逐字节一致'):
+            self.assertIn(phrase,text)
+        import re
+        for link in re.findall(r'\[[^]]*\]\(([^)]+)\)',text):
+            if link.startswith(('http://','https://','#')): continue
+            self.assertTrue((guide.parent/link.split('#')[0]).resolve().exists(),f'AGENTS.md: missing relative link {link}')
+
 if __name__=='__main__': unittest.main(verbosity=2)
