@@ -96,4 +96,40 @@ class StagingTests(unittest.TestCase):
         with temp() as td:
             td=Path(td); src=td/'sources'; src.mkdir(); (src/'probe.mesh').write_bytes(b'MESH'); out=td/'stage'; self.assertRaises(FileNotFoundError,build_staging_mod,out,DefinitionTests.manifest(self),src/'probe.mesh',{'Local.dds':src/'Local.dds'},{}); self.assertFalse(out.exists())
 
+class ShaderProfileTests(unittest.TestCase):
+    def test_verified_profiles_cover_pbr_additive_and_portrait_without_overclaiming(self):
+        from pdxflow.shaders import get_profile,require_profile,supported_shaders,channel_contract
+        self.assertTrue({'PdxMeshShip','PdxMeshShipSkinned','PdxMeshShipDiffuseEmissive','PdxMeshStandard','PdxMeshStandardSkinned','PdxMeshAlphaAdditive','PdxMeshPortrait'}.issubset(supported_shaders()))
+        self.assertEqual(get_profile('PdxMeshShip').preview,'pbr'); self.assertEqual(get_profile('PdxMeshStandard').emission,'none'); self.assertEqual(get_profile('PdxMeshShip').emission,'normal_b'); self.assertEqual(get_profile('PdxMeshAlphaAdditive').texture_slots,('diffuse',)); self.assertEqual(get_profile('PdxMeshPortrait').preview,'unlit_alpha')
+        contract=channel_contract('PdxMeshShip'); self.assertIn('G^2*0.4',contract['specular']); self.assertIn('glossiness',contract['specular']); self.assertIn('HLSL',contract['hlsl_reference'])
+        self.assertIsNone(require_profile('UnverifiedFlowShader','keep')); self.assertRaises(ValueError,require_profile,'UnverifiedFlowShader','strict'); self.assertRaises(ValueError,require_profile,'PdxMeshShip','other')
+
+class SpecularPackingTests(unittest.TestCase):
+    def test_g_channel_is_square_root_strength_and_default_is_physical_dielectric(self):
+        with temp() as td:
+            td=Path(td); s=np.full((8,8),64,dtype='uint8'); Image.fromarray(s).save(td/'s.png'); packed=pack_specular_from_maps(specular_strength=td/'s.png',size=(8,8)); d=decode_pdx_specular(packed); expected=(64/255.0)**0.5; self.assertEqual(int(packed[0,0,1]),int(round(expected*255))); self.assertLess(abs(float(d['specular_strength'].mean())-64/255),0.008); self.assertLess(abs(float(d['specular_f0'].mean())-0.4*64/255),0.004); default=pack_specular_from_maps(size=(8,8)); self.assertEqual(int(default[0,0,1]),81); dd=decode_pdx_specular(default); self.assertLess(abs(float(dd['specular_f0'].mean())-0.04),0.002); candidate=make_candidate('neutral_specular'); self.assertEqual(tuple(candidate[0,0]),(0,81,0,0))
+
+class GenerativeWorkflowTests(unittest.TestCase):
+    def make_missing(self,td):
+        root=Path(td)/'mod'/'gfx/models/Test'; root.mkdir(parents=True); (root/'m.gfx').write_text('''objectTypes={pdxmesh={name="m" file="gfx/models/Test/m.mesh" meshsettings={name="S" index=0 texture_diffuse="Hull.dds" texture_normal="Normal.dds" texture_specular="Spec.dds" shader=PdxMeshShip}}}''',encoding='utf-8'); return root/'m.gfx',Path(td)/'mod'
+    def provider(self,td,flat=False):
+        path=Path(td)/'provider.py'
+        body=['import json,sys','from PIL import Image','r=json.load(open(sys.argv[1],encoding="utf-8")); w=r["width"]; h=r["height"]','im=Image.new("RGBA",(w,h))','px=im.load()']
+        rows=(['for y in range(h):',' for x in range(w): px[x,y]=(96,100,108,255)'] if flat else ['for y in range(h):',' for x in range(w): px[x,y]=((x*3+y)%256,(y*5+20)%256,(x*2+y*3+80)%256,160+(x%95))'])
+        body+=rows+['im.save(r["output_path"])']
+        path.write_text('\n'.join(body),encoding='utf-8')
+        return path
+    @unittest.skipUnless(HAS_MAGICK,'ImageMagick required to promote approved PNG to DDS')
+    def test_provider_request_technical_validation_review_gate_and_promotion(self):
+        from pdxflow.generative import generate_candidates,promote_candidates
+        with temp() as td:
+            gfx,mod=self.make_missing(td); provider=self.provider(td); out=Path(td)/'gen'; r=generate_candidates(gfx,mod,None,out,f'"{__import__("sys").executable}" "{provider}"',prompt='Kuat test art direction',width=64,height=64,timeout=30)
+            self.assertEqual(len(r['generated']),3); self.assertEqual(r['rejected'],[]); self.assertTrue(all(x['status']=='generated_pending_review' and x['quality']['luma_std']>0.25 for x in r['generated'])); req=json.loads(Path(r['generated'][0]['request']).read_text(encoding='utf-8')); self.assertIn('PDX RRxG',json.loads(Path(next(x['request'] for x in r['generated'] if x['slot']=='normal')).read_text(encoding='utf-8'))['prompt']); self.assertTrue(all(Path(x['output_png']).is_file() for x in r['generated'])); self.assertFalse(any(mod.rglob('*.dds'))); self.assertFalse((out/'generated'/'diffuse'/'Hull.dds').exists())
+            reviews=out/'reviews.json'; reviews.write_text(json.dumps({'schema':1,'decisions':[{'target_name':'Hull.dds','approved':True,'reviewer':'test art reviewer','notes':'Palette and panel layout reviewed against reference.'},{'target_name':'Normal.dds','approved':False,'reviewer':'test','notes':'Not approved.'}]}),encoding='utf-8'); promoted=out/'approved'; result=promote_candidates(out/'generation-report.json',reviews,promoted,'dxt5',True); self.assertEqual(len(result['promoted']),1); self.assertEqual(len(result['skipped']),2); self.assertFalse(result['installed']); dds=Path(result['promoted'][0]['output_dds']); self.assertTrue(dds.is_file()); info=inspect_dds(dds); self.assertTrue(info.format.startswith('BC3/')); self.assertEqual(info.mipmaps,7); self.assertTrue(info.complete); self.assertFalse(any(mod.rglob('*.dds'))); self.assertTrue((promoted/'promotion-report.json').is_file())
+    def test_failing_and_flat_providers_never_enter_review_queue(self):
+        from pdxflow.generative import generate_candidates
+        with temp() as td:
+            gfx,mod=self.make_missing(td); out=Path(td)/'flat'; r=generate_candidates(gfx,mod,None,out,f'"{__import__("sys").executable}" "{self.provider(td,True)}"',width=64,height=64,timeout=30); self.assertEqual(r['generated'],[]); self.assertEqual(len(r['rejected']),3); self.assertTrue(all('degenerate' in x['reason'] for x in r['rejected']))
+            bad=Path(td)/'bad.py'; bad.write_text('import sys\nsys.exit(4)\n'); r=generate_candidates(gfx,mod,None,Path(td)/'bad',f'"{__import__("sys").executable}" "{bad}"',width=64,height=64,timeout=30); self.assertEqual(r['generated'],[]); self.assertTrue(all('exited 4' in x['reason'] for x in r['rejected']))
+
 if __name__=='__main__': unittest.main(verbosity=2)

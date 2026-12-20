@@ -9,6 +9,7 @@ Note - Blender treats matrices as column-major.
 author : ross-g
 """
 
+import json
 import os
 import pathlib
 import re
@@ -139,6 +140,7 @@ BLENDER_UNIQUE_SUFFIX = re.compile(r"\.\d{3}$")
 PDX_BONE_NAMES_PROP = "io_pdx_bone_names"  # armature bone name -> original PDX bone name
 PDX_ANIM_FPS_PROP = "io_pdx_anim_fps"  # exact (possibly fractional) fps of the imported animation
 PDX_SCALE_LENGTH_PROP = "io_pdx_scale_length"  # scale components per bone in the imported animation (1 or 3)
+PDX_ANIM_CHANNELS_PROP = "io_pdx_anim_channels"  # JSON map of Blender bone name -> original PDX sample flags (t/q/s)
 
 
 def get_pdx_element_name(pdx_element):
@@ -700,22 +702,34 @@ def get_scene_animdata(rig, export_bones, startframe, endframe):
     for bone in export_bones:
         all_bone_keyframes[bone.name] = dict()
 
-    # determine if any transform attributes were animated over this frame range for each bone
-    # FIXME: this should look at f-curves and keys, not just a set() of transform data
+    # determine which transform attributes are animated over this frame range.
+    # Imported clips carry their original channel flags; union them with numerically varying
+    # sampled channels (tolerance rejects decomposition noise but keeps real authored motion).
+    stored_channels = rig.get(PDX_ANIM_CHANNELS_PROP)
+    original_channels = json.loads(stored_channels) if isinstance(stored_channels, str) else {}
+
+    def variation(attr, values):
+        if len(values) < 2:
+            return 0.0
+        first = values[0]; largest = 0.0
+        for value in values[1:]:
+            if attr == 'q':
+                delta = min(max(abs(a - b) for a, b in zip(first, value)), max(abs(a + b) for a, b in zip(first, value)))
+            else:
+                delta = max(abs(a - b) for a, b in zip(first, value))
+            largest = max(largest, delta)
+        return largest
+
+    tolerances = {'t': 1e-6, 'q': 1e-6, 's': 1e-5}
     for bone in export_bones:
         # convert data from list of tuples [(t,q,s)] to three nested lists [t][q][s]
         t_list, q_list, s_list = zip(*frames_data[bone.name])
-        t_list = [t.freeze() for t in t_list]  # call freeze so Blender data can be hashed into a set
-        q_list = [q.freeze() for q in q_list]
-        s_list = [s.freeze() for s in s_list]
-
         # convert quaternions from wxyz to xyzw
         q_list = [(q.x, q.y, q.z, q.w) for q in q_list]
-
-        # store any animated transform samples per attribute
+        original = original_channels.get(bone.name, '')
         for attr, attr_list in zip(["t", "q", "s"], [t_list, q_list, s_list]):
-            if len(set(attr_list)) != 1:
-                all_bone_keyframes[bone.name][attr] = attr_list
+            if attr in original or variation(attr, attr_list) > tolerances[attr]:
+                all_bone_keyframes[bone.name][attr] = list(attr_list)
 
     return all_bone_keyframes
 
@@ -2078,6 +2092,13 @@ def import_animfile(animpath, frame_start=1, **kwargs):
 
     # map the file's bones onto their pose bones, keeping duplicate bone names distinct
     bone_names = map_pdx_bones_to_blender(rig, bone_elements)
+    # Preserve which channels the source actually animated. Sampling can add tiny float noise
+    # to untouched TRS components; without this map a rotation-only clip can re-export with
+    # an extra scale channel and cease to match the original channel layout.
+    rig[PDX_ANIM_CHANNELS_PROP] = json.dumps({
+        bone_name: (bone.attrib.get("sa") or [""])[0]
+        for bone, bone_name in zip(bone_elements, bone_names) if bone_name is not None
+    }, separators=(",", ":"))
 
     # check armature has all required bones, check scale uniformity
     IO_PDX_LOG.info("finding bones -")

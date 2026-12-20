@@ -101,11 +101,16 @@ def pack_normal_from_standard(normal_rgb_path: str | Path, emissive_mask_path: s
     else: b = np.zeros((rgb.shape[0],rgb.shape[1]), dtype='uint8')
     return np.stack([g, g, b, a], axis=-1).astype('uint8')
 
-def pack_specular_from_maps(roughness: str | Path | None = None, metalness: str | Path | None = None, faction_mask: str | Path | None = None, size: tuple[int,int] | None = None):
-    """Pack PDX specular: R=faction mask, A=gloss(1-roughness), B=inverse metal remap; G reserved as 255."""
+def pack_specular_from_maps(roughness: str | Path | None = None, metalness: str | Path | None = None, faction_mask: str | Path | None = None, size: tuple[int,int] | None = None, specular_strength: str | Path | None = None):
+    """Pack PdxMeshShip/Standard specular for the verified HLSL equations.
+
+    R=faction tint/mask, A=engine glossiness (1-roughness), B=1-sqrt(1-metalness),
+    G=sqrt(specular_strength), where strength is normalized against the engine's 0.4 maximum F0.
+    With no strength map a physical dielectric F0 of 0.04 is used (strength 0.1, G≈81).
+    """
     import numpy as np
     from PIL import Image
-    ims = [(p,Image.open(p).convert('L')) for p in (roughness,metalness,faction_mask) if p is not None]
+    ims = [(p,Image.open(p).convert('L')) for p in (roughness,metalness,faction_mask,specular_strength) if p is not None]
     if size is None:
         if not ims: raise ValueError('size is required when no input maps are given')
         size = ims[0][1].size
@@ -113,12 +118,14 @@ def pack_specular_from_maps(roughness: str | Path | None = None, metalness: str 
         for q,im in ims:
             if q == p: return np.asarray(im.resize(size), dtype='float32')/255.0
         return None
-    rough = arr(roughness); metal = arr(metalness); mask = arr(faction_mask)
+    rough = arr(roughness); metal = arr(metalness); mask = arr(faction_mask); strength = arr(specular_strength)
+    if strength is None: strength = np.full((size[1],size[0]),0.1,dtype='float32')
     if rough is None: rough = np.zeros((size[1],size[0]),dtype='float32')
     if metal is None: metal = np.zeros((size[1],size[0]),dtype='float32')
     if mask is None: mask = np.zeros((size[1],size[0]),dtype='float32')
     b = 1.0 - np.sqrt(np.clip(1.0-metal,0.0,1.0))  # inverse of preview's 1-(1-B)^2 remap
-    return np.stack([_encode_unorm(mask), np.full_like(rough,255,dtype='uint8'), _encode_unorm(b), _encode_unorm(1.0-rough)], axis=-1).astype('uint8')
+    g = _encode_unorm(np.sqrt(np.clip(strength,0.0,1.0)))
+    return np.stack([_encode_unorm(mask), g, _encode_unorm(b), _encode_unorm(1.0-rough)], axis=-1).astype('uint8')
 
 def decode_pdx_normal(rgba):
     import numpy as np
@@ -126,7 +133,7 @@ def decode_pdx_normal(rgba):
 
 def decode_pdx_specular(rgba):
     import numpy as np
-    f=rgba.astype('float32')/255.0; return {'faction_mask':f[...,0],'roughness':1-f[...,3],'metalness':1-(1-f[...,2])**2}
+    f=rgba.astype('float32')/255.0; return {'faction_mask':f[...,0],'roughness':1-f[...,3],'glossiness':f[...,3],'metalness':1-(1-f[...,2])**2,'specular_strength':f[...,1]**2,'specular_f0':0.4*f[...,1]**2}
 
 def save_candidate(rgba, output: str | Path, compression: str = 'dxt5', mipmaps: bool = True) -> dict:
     """Write an explicitly labelled candidate texture; never touches an asset path by itself."""
@@ -149,7 +156,7 @@ def make_candidate(kind: str, width: int = 64, height: int = 64):
     if kind == 'flat_normal':   # nx=0, ny=0, no emission
         return np.full((height,width,4),(128,128,0,128),dtype='uint8')
     if kind == 'neutral_specular': # faction 0, metal 0, gloss 0 -> rough 1
-        return np.full((height,width,4),(0,255,0,0),dtype='uint8')
+        return np.full((height,width,4),(0,81,0,0),dtype='uint8')  # G≈0.317 -> F0≈0.04 dielectric
     if kind == 'flat_diffuse':
         return np.full((height,width,4),(96,100,108,255),dtype='uint8')
     raise ValueError('unknown procedural candidate kind: '+kind)
