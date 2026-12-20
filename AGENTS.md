@@ -7,7 +7,8 @@
 - 本仓库是 Axis-qc `io_pdx_mesh_for_blender` 的 GPL-3.0-or-later 分叉，包含可交互的 Blender 插件与独立的 `pdxflow` Python/Blender/ImageMagick 自动化层。后者既处理已有 Stellaris 资产，也能从普通 OBJ/FBX 与未处理贴图按声明式配方制作并暂存新模型。
 - `pdxflow` 以独立 GitHub tag / Release 发布，不是 `cwtools-mcp` 的 npm 包、工具注册项或 VSIX 依赖，不把长流程塞进 MCP 或扩展。CWTools 扩展负责交互预览与静态检查。
 - 实现原则：先读取事实 → 在显式新目录生成 → 用门禁拒绝不可靠结果 → 重新导入/解析验收 → 如实报告已验证与未验证范围。
-- AI Skill 是工作入口，不是另一个执行引擎：命令和测试才是能力证据；不要只改 Skill 文案就声称新增了生产能力。
+- AI Skill 是工作入口与 AI 在环协议，不是另一个执行引擎：AI 可以自主编写 Blender 代码完成创作，原生命令和独立测试才是项目能力证据；不要只改 Skill 文案就声称新增了内置能力。
+- AI 在环分工：用户给方向/保留审美与风险接受；AI 负责理解、探测、配方与 `bpy` 制作、读证据与有界修复；pdxflow 负责确定性转换/导出/暂存/验收。制作细节与对外说明见 `docs/ai-workflow.md`，不要把“pdxflow 未内置”误写成“AI 不可以做”。
 
 ## 2. 目录与事实来源
 
@@ -28,7 +29,8 @@
 | `docs/source-ingestion.md` | OBJ/FBX 配方的输入、处理、定位器/绑定/动画传递、输出与未保证范围 |
 | `docs/blender-addon.md` / `.en.md` | 插件完整功能、修复、粒子预览与已知限制 |
 | `使用注意事项.md` | 操作经验、排错与验收陷阱 |
-| `.agents/skills/stellaris-blender-pipeline/` | AI 主入口及安装、贴图/shader、模型/动画/蒙皮参考 |
+| `.agents/skills/stellaris-blender-pipeline/` | AI 在环主入口及安装、贴图/shader、模型/动画/蒙皮、AI Blender 制作参考 |
+| `docs/ai-workflow.md` | AI、用户与确定性工具的职责、闭环、边界与示例 |
 | `artifacts/` | 被忽略的本机验收证据；不得提交或自动上传第三方 mod 素材 |
 
 同一事实只保留一个权威位置：行为/通道/实测在 `docs/pipeline.md`，版本历史在 `CHANGELOG.md`，操作习惯在 `使用注意事项.md`，AI 分流在 Skill；其他文档链接过去，不复制第二份会漂移的长表。
@@ -79,7 +81,7 @@ python -m pdxflow doctor
 
 - 新进程 `--factory-startup --background` 隔离运行；不装插件到用户 Blender 配置，不写用户配置；临时模块加载/日志按 worker 管理。
 - 预览材质保留导出器需要的 `shader`、图像节点与自定义属性。gfx 设置名与二进制 shape tag 不一致时，只在该导入 shader 唯一对应一条设置才回退；多个候选绝不猜。
-- `blender inspect` 报告用于事实：网格/顶点/面、UV/材质图像、armature/骨名、locale、每网格材质槽与权重覆盖。没有专用命令的通用建模、重拓扑、自动创建 rig、权重绘制、重新绑定或修改已有资产的 locator，必须明确说未支持（`source` 只按配方为新资产创建 locator）；不能在文档或汇报里暗示已自动完成。
+- `blender inspect` 报告用于事实：网格/顶点/面、UV/材质图像、armature/骨名、locale、每网格材质槽与权重覆盖。通用建模、重拓扑、创建/修改 rig、权重绘制、重绑定或改已有 locator 不是 pdxflow 原生命令；但 AI 可以自主编写 Blender `bpy` 脚本完成（`source` 也按配方为新资产创建 locator）。必须把这类产物标为 AI 制作，不能暗示是工具内置保证；脚本/中间产物放新目录并经过导出与人工验收。
 - `qualify_multi_material_skin` 是 test-only 夹具入口：真实头像 rig 拆第二材质槽证明原生导出/再导入保留 12 槽和权重。不得把它宣传成任意复杂模型都能自动编辑。
 
 ### 4.5 OBJ/FBX 源模型配方
@@ -130,7 +132,7 @@ python -m pdxflow doctor
 
 - `readme.md` 与 `readme.en.md` 同步；结构是 `<div align="center">` 内放 H1、加粗单句价值、简短副标题、语言/Release/许可/版本徽章，再放原创 `docs/assets/pdxflow-overview.svg` 总览图。
 - 徽章使用 shields.io flat 风格；主色沿用金色 `E0A84B`、青绿 `57B8A8`、红色中文链接。Release/version 动态徽章不手写；英文与中文互链。
-- 首页只保留：两个入口/一套工作流表、最短安装（自动化 2 行命令 + 插件磁盘安装一句）、一个自然语言提示示例、3 条左右可验证亮点、文档索引表、简短许可致谢。
+- 首页只保留：三类参与者（Blender 插件、pdxflow 自动化、AI 在环工作流）职责表、最短安装（自动化 2 行命令 + 插件磁盘安装一句）、一个自然语言提示示例、3 条左右可验证亮点、文档索引表、简短许可致谢。
 - 不在首页堆长段落、完整变更清单或粒子字段教程。详细内容移动到 `docs/`、`使用注意事项.md` 或 `CHANGELOG.md`，保留信息而不是为美观删事实。
 - 英文首页同样精简；中文专文可在英文首页标明语言并链接，插件指南已有英文镜像时成对维护。
 
@@ -138,7 +140,7 @@ python -m pdxflow doctor
 
 - 主要公开文档都以 `<div align="center">` 的 H1、加粗一句摘要、副标题、Home/相关指南/许可徽章开头；随后是一句引用式定位、`## 本页导读`/`At a glance`表，再进入正文。
 - 长内容分组，短段落优先；并列事实/参数/验证结果用表格；步骤用编号，陷阱用短列表或引用。标题表达用户问题或主题，不只显示字段名堆叠。
-- 细节位置：`docs/pipeline.md`（自动化权威详表）、`docs/source-ingestion.md`（OBJ/FBX 配方与证据）、`docs/blender-addon.md`/`.en.md`（插件完整说明）、`使用注意事项.md`（按模型动画/粒子/界面/验收分组）、`docs/qualification.md`（原始基线）。
+- 细节位置：`docs/pipeline.md`（自动化权威详表）、`docs/ai-workflow.md`（AI 在环职责与制作协议）、`docs/source-ingestion.md`（OBJ/FBX 配方与证据）、`docs/blender-addon.md`/`.en.md`（插件完整说明）、`使用注意事项.md`（按模型动画/粒子/界面/验收分组）、`docs/qualification.md`（原始基线）。
 - 保持已有事实与限制：压缩排版不能悄悄删去“未实测”“近似”“没有专用命令”等句子。当前主要公开文档为中文，插件指南双语；新增长篇面向用户文档尽量同步英文或明确语言。
 
 ### 7.3 CHANGELOG：先总览，再分组条目
@@ -152,12 +154,13 @@ python -m pdxflow doctor
 - 总览图源在 `docs/assets/pdxflow-overview.svg`，仅用原创矢量图形/本机字体，不引入第三方截图。深蓝渐变 `#101827/#172338/#102b30`、金色 `#f6c453`、青绿 `#57d6c4`；五卡流程字数保持短且不碰箭头。
 - 改 SVG 后用 XML 解析验证，并实际栅格化检查（本机 `magick -background none docs/assets/pdxflow-overview.svg artifacts/overview-preview.png` 后用看图工具检查）；渲染预览在忽略的 `artifacts/`，提交的是 SVG 源。
 - 相对链接以所在文件为基准（`docs/` 内回首页用 `../readme.md`，回 Skill 用 `../.agents/...`）；移动章节时同步修链接。外链徽章/图片正常保留。
-- 回归由 `DocumentationLayoutTests` 验证两语言 README、CHANGELOG、使用注意事项、流水线、源模型导入、验收基线与双语插件指南的居中页头、shields 徽章、全部相对链接与 SVG XML 合法性；`SkillPackagingTests` 验证 Skill 引用与边界。改版式时同步更新测试。
+- 回归由 `DocumentationLayoutTests` 验证两语言 README、CHANGELOG、使用注意事项、流水线、AI 工作流、源模型导入、验收基线与双语插件指南的居中页头、shields 徽章、全部相对链接与 SVG XML 合法性；`SkillPackagingTests` 验证 Skill 引用与边界。改版式时同步更新测试。
 
 ## 8. Skill 维护
 
-- 主入口 `.agents/skills/stellaris-blender-pipeline/SKILL.md` 只做分流、授权、通用工作方式和红线；详细流程放 `references/installation.md`、`textures-and-shaders.md`、`model-animation.md`、`source-ingestion.md`，按需加载。
-- Skill 描述同时覆盖英文触发词与中文资产词（模型、贴图、动画、定位器、蒙皮、绑定）。新增命令先有真实 CLI 与测试，再写入 Skill；未支持的自动绑定、权重绘制、locator 编辑必须继续明确为未支持。
+- 主入口 `.agents/skills/stellaris-blender-pipeline/SKILL.md` 只做分流、授权、通用工作方式和红线；详细流程放 `references/installation.md`、`textures-and-shaders.md`、`model-animation.md`、`source-ingestion.md`、`ai-authoring.md`，按需加载。
+- AI 创作（建模、绑定、权重、动画、重定向等）允许通过 Blender 代码进行；Skill 不得用“没有 CLI”劝退。要求先读 `ai-authoring.md`，保留脚本、新目录中间产物，把结果送入原生导出与验收。AI 自身执行通过不等于资产已验收；审美、风险例外、实机和最终接受归用户。
+- Skill 描述同时覆盖英文触发词与中文资产词（模型、贴图、动画、定位器、蒙皮、绑定）。新增命令先有真实 CLI 与测试，再写入 Skill；自动绑定、权重绘制、任意 locator 编辑属于 AI 可尝试的 Blender 制作，不得写成 pdxflow 内置或未经证据保证的结果。
 - 移动参考文件或改相对路径后跑主机测试；Skill 是操作知识，不承诺自动授予终端、文件或安装权限。
 
 ## 9. 交付时怎么说

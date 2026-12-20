@@ -138,7 +138,7 @@ class SkillPackagingTests(unittest.TestCase):
         import re
         files=sorted(root.rglob('*.md')); self.assertGreaterEqual(len(files),4)
         main=(root/'SKILL.md').read_text(encoding='utf-8'); self.assertTrue(main.startswith('---\nname: stellaris-blender-pipeline\ndescription:'))
-        for phrase in ('安装','贴图','模型','动画','定位器','蒙皮','绑定','导入','导出','没有专用 pdxflow 命令'): self.assertIn(phrase,main)
+        for phrase in ('安装','贴图','模型','动画','定位器','蒙皮','绑定','导入','导出','pdxflow 内核没有这些通用创作命令','AI 可以自主编写 Blender'): self.assertIn(phrase,main)
         for f in files:
             for _,link in re.findall(r'\[([^]]+)\]\(([^)]+)\)',f.read_text(encoding='utf-8')):
                 if '://' in link or link.startswith('#'): continue
@@ -147,12 +147,19 @@ class SkillPackagingTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]/'.agents/skills/stellaris-blender-pipeline/references'
         textures=(root/'textures-and-shaders.md').read_text(encoding='utf-8'); assets=(root/'model-animation.md').read_text(encoding='utf-8')
         self.assertIn('generated_pending_review',textures); self.assertIn('installed=false',textures); self.assertIn('没有内置模型', (root.parent/'SKILL.md').read_text(encoding='utf-8'))
-        for phrase in ('权重绘制','自动建骨架','没有新增、删除、移动或重命名 locator','不代表任意绑定/权重都能自动制作'): self.assertIn(phrase,assets)
+        for phrase in ('权重绘制','自动建骨架','不代表任意绑定/权重都能自动制作'): self.assertIn(phrase,assets)
+        authoring=(root/'ai-authoring.md').read_text(encoding='utf-8'); self.assertIn('AI Blender 制作',authoring); self.assertIn('bpy',authoring)
+    def test_ai_workflow_permissions_evidence_and_human_acceptance_are_explicit(self):
+        root=Path(__file__).resolve().parents[1]; skill=root/'.agents/skills/stellaris-blender-pipeline'
+        main=(skill/'SKILL.md').read_text(encoding='utf-8'); authoring=(skill/'references/ai-authoring.md').read_text(encoding='utf-8'); public=(root/'docs/ai-workflow.md').read_text(encoding='utf-8')
+        for phrase in ('AI 制作不等于已验证','自主编写 Blender Python','AI 可以自主编写 Blender `bpy` 脚本完成','有界修复','审美','实机接受'): self.assertIn(phrase,main)
+        for phrase in ('脚本执行成功 ≠ 资产正确','只看 `exit 0` 或截图不够','不自动提交/发布仓库','需要额外定义/测试'): self.assertIn(phrase,authoring)
+        for phrase in ('AI 通过 Blender 创作，当前非内置命令','脚本退出 0 不等于资产正确','人工','不替用户做审美决定'): self.assertIn(phrase,public)
 
 class DocumentationLayoutTests(unittest.TestCase):
     def test_public_docs_share_landing_layout_and_have_valid_relative_links(self):
         root=Path(__file__).resolve().parents[1]; import re, xml.etree.ElementTree as ET
-        pages=('readme.md','readme.en.md','CHANGELOG.md','使用注意事项.md','docs/pipeline.md','docs/source-ingestion.md','docs/qualification.md','docs/blender-addon.md','docs/blender-addon.en.md')
+        pages=('readme.md','readme.en.md','CHANGELOG.md','使用注意事项.md','docs/pipeline.md','docs/ai-workflow.md','docs/source-ingestion.md','docs/qualification.md','docs/blender-addon.md','docs/blender-addon.en.md')
         for rel in pages:
             page=root/rel; text=page.read_text(encoding='utf-8'); self.assertTrue(text.startswith('<div align="center">'),rel); self.assertIn('https://img.shields.io/',text,rel)
             links=re.findall(r'\[[^]]*\]\(([^)]+)\)',text)+re.findall(r'<img[^>]+src="([^"]+)"',text)

@@ -55,7 +55,7 @@ python -m pdxflow cwtools-check --mesh artifacts/anim/<OUT>.mesh --anim artifact
 
 - **诊断现有绑定**：检查 armature 数量/骨数、每网格 armature modifier、顶点组数、加权/未加权顶点、最大影响数。真实原版头像回归中 11 个网格均有 armature modifier 和权重，30 骨，最多 4 个影响；这仅是该资产结果。
 - **多材质槽**：报告每网格材质槽/材质列表，检查各槽 shader 和图像是否存在。原生导出再导入可验证槽位、权重、材质是否正确保留。公开回归的多材质蒙皮是“真实头像 rig + 程序拆出第二个材质槽”的夹具：11 网格、12 槽、12 skinned submeshes，不代表任意绑定/权重都能自动制作。
-- **请求自动绑定/改权重/重定向**：当前没有该生产能力。如实说明可先体检并指出风险（未加权、无 armature modifier、未知 shader、超限制等），修改需要 Blender 手工操作或其他经测试工具；AI 不伪造权重编辑结果，也不能把 CWTools 能解析当作游戏内变形正确。
+- **请求自动绑定/改权重/重定向**：pdxflow 内核没有这些创作命令，AI 不必因此拒绝任务。可以读[AI Blender 制作](ai-authoring.md)，自主编写 `bpy` 脚本创建/修改骨架、顶点组、权重或动作，写出中间 FBX/.blend，再经源导入/原生导出验收。脚本产物属于 AI 制作而非内置保证；AI 不伪造权重结果，也不能把 CWTools 能解析当作游戏内变形正确。
 
 ## 6. 独立交付与最终验收
 

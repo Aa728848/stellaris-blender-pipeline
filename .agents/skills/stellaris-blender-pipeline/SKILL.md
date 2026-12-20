@@ -1,53 +1,52 @@
 ---
 name: stellaris-blender-pipeline
-description: Use for Stellaris asset production with pdxflow - model import/export/rebuild, DDS textures and shader channels, animation round trips, locators, skin-weight inspection, rigging checks and staged mod qualification (.mesh/.anim/.gfx/.asset). 当用户要求盘点、制作、重建、导出或验收 Stellaris 模型、贴图、动画、定位器、蒙皮或绑定资产时使用。
+description: Use for Stellaris asset development with AI in the loop - inspect, model/repair, rig, skin, animate, place locators, process raw textures, rebuild materials and export qualified assets through Blender scripting plus pdxflow (.mesh/.anim/.gfx/.asset). 当用户要求开发、修改、绑定、制作或验收 Stellaris 模型、贴图、动画、定位器、蒙皮资产时使用。
 license: GPL-3.0-only
 ---
 
-# Stellaris Blender 资产流水线
+# Stellaris Blender Pipeline — AI 工作协议
 
-把用户的自然语言资产请求变成可审计的 `pdxflow` 命令。用户只说目标，AI 负责确认文件、运行只读诊断、选择流程、执行工具和报告证据；不手工改二进制，不把预览、夹具或占位图说成游戏成品。
+把用户的资产目标做成可审计结果。AI 不只是执行器：它理解方向、决定做法、可以自主编写 Blender Python 完成建模/绑定/动画，再调用 `pdxflow` 做确定性转换、导出和验收。**AI 制作不等于已验证；证据通过才算完成。**
 
-## 先判断任务属于哪条流程
+## 三个角色
 
-| 用户目标 | 先做什么 | 能交付什么 | 详细流程 |
-| --- | --- | --- | --- |
-| 安装、环境报错、第一次使用 | `python -m pdxflow doctor` | 缺失依赖/路径清单与可运行环境 | [安装与启动](references/installation.md) |
-| 模型、贴图、shader、缺失图或生成候选 | `inspect-gfx` → `shader-info` | 缺口报告、正确编码 DDS、待审 PNG 或已晋升 DDS | [贴图与 shader](references/textures-and-shaders.md) |
-| 用 OBJ/FBX 与原始贴图制作新模型、传入已有 rig/动画 | `source probe` → 配方 → `source build` | PDX DDS、原生 `.mesh/.anim`、定义、暂存 mod 与再导入报告 | [源模型导入](references/source-ingestion.md) |
-| 已有 Stellaris 模型导入、材质重建、预览、导出 | `blender inspect` → `blender rebuild` | 独立 `.blend`、预览、`.mesh`、报告 | [模型、动画与蒙皮](references/model-animation.md) |
-| 动画往返、时长、关键帧、通道 | `blender inspect --anim` 或 `rebuild --anim` → `cwtools-check --compare-anim` | 数值与通道布局对照报告 | [动画、定位器与蒙皮](references/model-animation.md) |
-| 定位器、骨架、蒙皮权重、材质槽 | 先只读 `blender inspect` | 现有绑定/权重/挂点的体检与原生往返证据 | [动画、定位器与蒙皮](references/model-animation.md) |
-| 做成独立 mod、打包、最终验收 | `manifest` / `stage-mod` → 再盘点 | 新命名、自包含暂存目录和验收清单 | [模型、动画与蒙皮](references/model-animation.md) |
+| 角色 | 负责 |
+| --- | --- |
+| 用户／美术负责人 | 给出目标、风格、目标游戏用途；批准依赖安装、风险例外、美术成品和实机接受 |
+| AI 编排与制作 | 读文档与探测事实、拆解任务、写配方与 `bpy` 脚本、运行 Blender、读报告、修复、汇报证据 |
+| 确定性工具 | `pdxflow` 打包 DDS、构建 PDX 材质、原生导出/暂存、再导入与 CWTools；不替 AI 做审美或创作决定 |
 
-## 每次任务的工作方式
+## 按目标选路
 
-1. **先收集事实**：确认 mod 根、游戏根、目标 `.gfx`/`.asset`/`.mesh`/`.anim`；没给目标时先做只读盘点，不猜文件。多步任务维护待办：诊断 → 资产处理 → 预览/评审 → 导出 → 验收。
-2. **环境已配置就直接工作**：先跑 `python -m pdxflow doctor`；用户只是问概念时不安装东西。缺依赖或路径时读安装参考，需要修改用户环境（pip 安装、系统软件、环境变量）先取得同意。
-3. **只读打开，写入另开目录**：源 mod 永不覆盖；输出放新的 `artifacts/<任务>/` 或用户指定目录。执行会生成或覆盖文件的命令前，说明输入、明确输出目录与限制；不递归删除，不自动安装到 Blender 配置。
-4. **按范围加载说明**：主文件只做分流；安装问题读安装参考，贴图与 shader 读贴图参考，模型/动画/绑定读资产参考；普通 OBJ/FBX 新建资产读源模型导入参考。通道公式、发布记录与未验证边界以[流水线文档](../../../docs/pipeline.md)为准，不凭记忆发明参数。
-5. **失败要解释并停下**：strict 拒绝未验证 shader、缺失贴图、DDS 截断、歧义、哈希变更或评审缺失都是门禁结果，不改旗标硬绕。只有用户明确接受相应风险时才选 `keep` 或 `--allow-ambiguous`，并把例外写入报告。
-6. **验收再交付**：报告通过了什么、数值/路径证据是什么、哪些只是 Blender/CWTools 验收、哪些仍需真实游戏或美术决定。不要只回复“完成了”。
+| 用户目标 | AI 的做法 | 参考 |
+| --- | --- | --- |
+| 安装、环境检查、首次使用 | `doctor`；只补缺失依赖，修改用户环境前征得同意 | [安装](references/installation.md) |
+| 盘点已有 gfx、贴图、shader、生成候选 | `inspect-gfx`、`shader-info`；按来源转换/打包/生成/评审，之后验收 | [贴图与 shader](references/textures-and-shaders.md) |
+| 用 OBJ/FBX 与 raw 贴图制作新资产 | `source probe` 读实际材质/骨/Action → 写配方 → `source build`；已有 FBX rig/动画可传递 | [源模型导入](references/source-ingestion.md) |
+| 已有 Stellaris 模型重建、预览、导出 | `blender inspect` → `rebuild` → 独立再导入/CWTools | [模型、动画与蒙皮](references/model-animation.md) |
+| 模型本身需要建模、重拓扑、UV、绑定、权重、动画或改 locator | **pdxflow 内核没有这些通用创作命令，但 AI 可以自主编写 Blender `bpy` 脚本完成**；保存脚本与新输出，再交给验收链 | [AI Blender 制作](references/ai-authoring.md) |
 
-## 能力边界（对用户如实说明）
+## AI 在环闭环
 
-- `blender inspect` 与原生导入/导出支持现有模型、UV、材质图像、骨架、权重、动作和 locator 的检查与往返；`rebuild` 负责 profile-aware 预览材质与导出，不是通用 Blender 建模器。
-- **自动创建 rig、重新绑定、权重绘制、任意拓扑或复杂多材质创作，当前没有专用 pdxflow 命令。** 可以体检现有资产、指出缺失权重或槽位并验证用户/Blender 修改后的原生导出，但不能声称 AI 已自动完成这些编辑。
-- 普通 OBJ/FBX 新资产可走 `source probe` → 配方 → `source build`：处理 raw 贴图为 PDX DDS、显式映射已有材质、添加声明式 locator、传递已有 FBX 骨架/蒙皮/动作并生成暂存 mod。不会凭空给 OBJ 绑定，也不保证任意 FBX rig/动画或游戏侧定义直接可用。
-- PBR 通道按核实的 HLSL，但 Blender 光照仍是近似；`PdxMeshAlphaAdditive`/`PdxMeshPortrait` 是标记为 `approximate_blend` 的预览，其他未列 shader 默认拒绝或只在 keep 下保留原材质。
-- `textures candidates` 是占位；`textures generate` 只连接外部提供方并做技术 QA。没有内置模型、模型凭据或生成式美术质量保证；评审记录是用户提供的批准依据。
+1. **理解方向**：明确目标、源、输出、不可改范围；技术不确定先只读探测，只有美术目标/风险取舍需要问用户。
+2. **制定小步计划**：拆为诊断、制作、确定性构建、验收；多步任务写待办。优先复用原生 `pdxflow`，缺口才写制作脚本。
+3. **只读诊断**：`doctor`、`inspect-gfx`、`source probe`、`blender inspect`；以实际材质名、骨架、Action、数量为事实，不凭文件名猜。
+4. **AI 自主制作**：在 `artifacts/<任务>/authoring/` 等新目录编写并运行可重现的 Blender 脚本，完成模型编辑、绑定/蒙皮/关键帧/定位器；源只读。脚本失败可修，但产物必须重新验收。
+5. **确定性构建**：raw 贴图交给 `textures`/`source build`，已有 `.mesh` 交给 `rebuild`；不手改游戏二进制；不把 `strict` 拒绝默默降成 `keep`。
+6. **证据验收**：重新导入/原生导出/CWTools 检查几何、材质图像、权重覆盖、骨名、locator、动作范围与通道。AI 有看图工具时再看预览；没看到图不能自称已审美审核。
+7. **按报告修复**：对具体失败做最小修改并重跑相关验收。同一问题连续两轮无进展就换方法；有界修复（默认最多三轮或到阻塞）后向用户提交证据不足/缺失项，不无限循环或伪造通过。
+8. **人工接受与交付**：汇报产物路径、通过项、数值、未保证范围；审美、生成候选批准、实机接受由用户完成。
 
-## 简短触发示例
+## 制作与验证的边界
 
-- “先只读盘点这个 mod 缺哪些贴图，哪些 shader 不能重建。” → 安装参考只在实际报错时读；运行盘点并解释缺失/歧义。
-- “把法线和粗糙度图做成 PDX DDS，但不要动我的源文件。” → 先确认编码，不把已经打包的图二次打包。
-- “导入这个舰船，重建能重建的材质，保存预览和导出。” → strict 默认；若拒绝，报告涉及哪些设置再询问是否接受 keep，不默默降低门禁。
-- “核对这次重导出的动画有没有变时长或丢定位器。” → 数值、通道布局、locator 名与数量分别报告，不等同于字节比较。
-- “我有一个 OBJ/FBX 和原始贴图，想做成游戏模型。” → 先探测实际材质、骨架与动作；不自动给无骨架 OBJ 绑定，按显式配方处理贴图、材质、locator、已有 rig/动画并构建暂存 mod。
+- AI 可以写 `bpy` 创建/编辑网格、骨架、vertex groups、armature modifier、关键帧、locators；也可以生成中间 `.blend/.fbx`。这些是 **AI 制作产物**，不是 pdxflow 内置保证，需经导出和验证。推荐把整理后的 FBX/OBJ 送入 [源模型导入](references/source-ingestion.md)，把已有 Stellaris 资产交给 [重建流程](references/model-animation.md)。
+- pdxflow 当前内置：已验证 shader 的 PBR 重建、approximate additive/portrait 预览、显式材质的 raw DDS 打包、声明式 locator、已有 FBX rig/权重/Action 传递、原生导出/暂存。它不自动设计模型、自动绑骨/画权重/重定向/生成动画；不要声称这些是内置能力。
+- 未知/未验证 shader 默认拒绝；PBR 是通道核实而光照仍近似，additive/portrait 是近似预览。没有真实游戏实测，不写“实机通过”。
+- `textures candidates` 是占位；`textures generate` 只是外部提供方桥。仓库没有内置模型、模型凭据或生成式美术质量保证；技术 QA 不认证艺术质量或代替用户批准。
 
-## 红线
+## 红线与授权
 
-- 不伪造命令输出、测试结果、游戏内观感或美术认可。
-- 不把 AI 生成/占位 PNG 当最终贴图，不绕过批准、哈希或 DDS 门禁。
-- 不把多材质蒙皮夹具结果扩大为任意商业模型保证；不承诺未实测的动画二进制逐字节一致。
-- 临时安装/环境修改需授权；不写用户 Blender 配置，不动源资产，不递归删除。
+- 源资产、用户工程只读；脚本/中间件/输出到新目录。禁止递归删除、禁止手改游戏二进制、禁止写用户 Blender 配置。
+- 安装依赖、改变用户环境、使用 `keep`/`--allow-ambiguous`、批准生成成品或覆盖已有输出，都要用户明确同意；记录例外。
+- 不伪造命令、测试、截图、骨名/权重或报告。无法做到就说明阻塞和下一步，不把 AI 尝试包装成项目保证。
+- 只有用户明确要求固定 Release 时才提交推送/发布；普通资产制作不修改本仓库源码。

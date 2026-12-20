@@ -17,13 +17,13 @@
 
 </div>
 
-## 两个入口，一套资产工作流
+## 一个工作流，三类参与者
 
 | 入口 | 适合做什么 |
 | --- | --- |
 | **Blender 插件** `io_pdx_mesh for Blender` | 在侧栏浏览游戏与 mod 资产，导入、编辑并导出模型、骨骼动画、定位器和粒子预览。 |
 | **自动化层** `pdxflow` | 接收 OBJ/FBX 与原始贴图，按显式配方处理 DDS、材质、定位器、已有 rig/动画并生成暂存 mod；也盘点或重建已有 Stellaris 资产，调用 CWTools 再验收。 |
-| **AI Skill** `stellaris-blender-pipeline` | 用自然语言交代资产目标；AI 按任务读取安装、贴图、模型、动画与蒙皮流程，执行命令并汇报证据。 |
+| **AI 在环工作流** | 用户给方向和接受标准；AI 可自主写 Blender 脚本建模、绑定、绘制权重、制作动画，pdxflow 负责确定性转换、导出与证据，人工保留审美与实机接受。 |
 
 ## 安装
 
@@ -59,6 +59,7 @@ AI 会按[技能入口](.agents/skills/stellaris-blender-pipeline/SKILL.md)选�
 | 文档 | 说明 |
 | --- | --- |
 | [pdxflow 流水线](docs/pipeline.md) | 命令地图、通道公式、shader profile、生成候选门禁、发布与实测边界 |
+| [AI 在环工作流](docs/ai-workflow.md) | AI 自主 Blender 制作、确定性验收、有界修复与人工接受的职责和闭环 |
 | [从 OBJ / FBX 制作资产](docs/source-ingestion.md) | 配方字段、原始贴图处理、材质/定位器/绑定的映射、输出与实机边界 |
 | [Blender 插件详解](docs/blender-addon.md) | 模型与粒子预览、动画/定位器修复、已知限制、版本与致谢 |
 | [使用注意事项](使用注意事项.md) | 导出勾选、骨名、坐标轴、帧率、粒子字段与游戏内排查 |

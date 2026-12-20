@@ -17,13 +17,13 @@ Texture packing, materials, locators, existing rigs and animation, native export
 
 </div>
 
-## Two entry points, one asset workflow
+## One workflow, three participants
 
 | Entry point | What it is for |
 | --- | --- |
 | **Blender add-on** `io_pdx_mesh for Blender` | Browse game and mod assets in the sidebar, then import, edit and export models, skeletal animation, locators and particle previews. |
 | **Automation layer** `pdxflow` | Accepts OBJ/FBX plus raw textures through an explicit recipe for DDS processing, materials, locators and existing rigs/animation, then stages a mod. Also inventories or rebuilds existing Stellaris assets and verifies with CWTools. |
-| **AI Skill** `stellaris-blender-pipeline` | Describe the asset goal in natural language. AI loads the relevant installation, texture, model, animation or skinning playbook, runs commands and reports evidence. |
+| **AI-in-the-loop workflow** | The user sets direction and acceptance. AI may author Blender scripts for modeling, rigging, skinning and animation; pdxflow handles deterministic conversion, export and evidence; humans own art and in-game acceptance. |
 
 ## Installation
 
@@ -59,6 +59,7 @@ AI routes the request through the [skill entry](.agents/skills/stellaris-blender
 | Guide | Contents |
 | --- | --- |
 | [pdxflow pipeline](docs/pipeline.md) | Command map, channel equations, shader profiles, candidate gates, releases and qualification limits (Chinese) |
+| [AI-in-the-loop workflow](docs/ai-workflow.md) | Roles, authoring scope, deterministic verification, bounded repair and human acceptance (Chinese) |
 | [From OBJ / FBX to Stellaris assets](docs/source-ingestion.md) | Recipe fields, raw texture processing, material/locator/rig mappings, outputs and in-game limits (Chinese) |
 | [Blender add-on guide](docs/blender-addon.en.md) | Model and particle preview, animation/locator fixes, known limits, version and credits |
 | [Usage notes](使用注意事项.md) | Export options, bone names, axes, frame rate, particle fields and in-game debugging (Chinese) |
