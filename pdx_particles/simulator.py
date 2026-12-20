@@ -488,9 +488,11 @@ class SubsystemSim:
         self.yaw_var = sub.particle_yaw[1]
         self.pitch_speed = sub.rotation_speed_pitch[0] + sub.rotation_speed_pitch[1]
         self.yaw_speed = sub.rotation_speed_yaw[0] + sub.rotation_speed_yaw[1]
-        # roll 轴的自转等价于屏幕内自转，与 rotation_speed 同义：实测 47 个有轴
-        # 自转的子系统里 roll 非零只有 4 个，且它们的 rotation_speed 全为 0，
-        # 所以直接并入屏幕内自转角速度，不另开通道。
+        # 引擎 rotation_speed 是本地面片内的自转；rotation_speed_roll 是绕面片
+        # 法线的自转。receiver 的 ang 正是绕当前法线旋转 right/up，两者同一轴，
+        # 因此把 roll 速率并入 ang（CWTools writeBillboardAxis 同样在 yaw/pitch
+        # 之后绕 normal 应用 roll）。pitch 增量绕世界 X，yaw 增量绕世界 Y；
+        # 到 Blender 空间分别对应 +X 与 +Z（见 coordinates.orient_particle_basis）。
         self.roll_speed = sub.rotation_speed_roll[0] + sub.rotation_speed_roll[1]
 
         # 发射体朝向：整个局部坐标系绕原点旋转，形状偏移与初速度方向一起转。
@@ -687,9 +689,16 @@ class SubsystemSim:
             hx = _pick(self.box_half_x, self.box_var_x, w_pos1, _rule_of("box_emitter_x"))
             hy = _pick(self.box_half_y, self.box_var_y, w_pos2, _rule_of("box_emitter_y"))
             hz = _pick(self.box_half_z, self.box_var_z, w_pos3, _rule_of("box_emitter_z"))
-            px = hx * (2.0 * w_box1 - 1.0)
-            py = hy * (2.0 * w_box2 - 1.0)
-            pz = hz * (2.0 * w_box3 - 1.0)
+            # Engine BoxEmitter copies three per-particle varied samples into its
+            # local vector; CWTools maps asset X -> world +Z, Y -> +Y, Z -> +X.
+            # The samples are symmetric around zero, so an axis sign is not
+            # observable in distribution; the axis assignment is.
+            raw_x = hx * (2.0 * w_box1 - 1.0)
+            raw_y = hy * (2.0 * w_box2 - 1.0)
+            raw_z = hz * (2.0 * w_box3 - 1.0)
+            px = raw_z
+            py = raw_y
+            pz = raw_x
         elif sub.emitter_type == "sphere" and (self.sphere_r > 0.0 or self.sphere_r_var > 0.0):
             # 半径按长度类规则取（区间，恒非负）
             r = _pick(self.sphere_r, self.sphere_r_var, w_pos1, _rule_of("sphere_emitter_radius"))
@@ -943,7 +952,8 @@ class SubsystemSim:
 
         最后两个是「面片朝向」相对初始朝向的**累积增量**（弧度），供三轴自转用。
         不含基角——基角已由消费方用于挑选初始基向量，重复叠加会转两次。
-        宽度固定 12，消费方（blender_preview 的两条组数组路径）按 12 解包。
+        宽度固定 14：末四列是 pitch 增量、yaw 增量、逐粒子基角 pitch、逐粒子基角 yaw。
+        消费方（blender_preview 的两条组数组路径）按 14 解包。
         """
         out = []
         t = self.t

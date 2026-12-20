@@ -89,7 +89,7 @@ The particle side fixed a batch of silent errors: malformed data (`key =` at end
 
 Billboard particles face the viewport camera, not a camera object placed in the scene (the scene camera is used only when there is no viewport); the `Face the viewport` toggle turns this off. Particles with `billboard=no` keep their own fixed orientation and never follow the camera.
 
-Particles share the model's axes, so a preview lines up with an imported ship fore/aft and up/down.
+Particles share the model's axes, so a preview lines up with an imported ship fore/aft and up/down. Force `position`/`direction` are converted from asset axes to game world and then `yaw` is applied; box-emitter `x/y/z` spread along world Z/Y/X respectively. Spin increments use the engine axes mapped into Blender: pitch about X, yaw about Z, and roll about the sprite normal. Native model export keeps its own model-space transform; the Chinese usage notes contain the detailed coordinate audit.
 
 Import picks the busiest frame automatically. The `Seed` field controls per-particle randomness (lifetime, speed, spawn position, orientation, colour); the same seed always reproduces the same result, and the refresh button next to it reloads after a change. The default 0 staggers subsystems by index.
 

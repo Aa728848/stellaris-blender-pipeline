@@ -32,6 +32,7 @@ except Exception:  # noqa: BLE001
     _NP = None
 
 from .simulator import SystemSim, scene_fps
+from .coordinates import orient_particle_basis, orient_particle_basis_arrays
 from ..pdx_blender.blender_import_export import game_to_blender
 
 IO_LOG = logging.getLogger("io_pdx.particles")
@@ -148,25 +149,13 @@ def camera_basis():
 def _orient_basis(right, up, p_ang, y_ang):
     """把面片基向量按 pitch/yaw 两轴自转转过 p_ang / y_ang 弧度。
 
-    这是「三轴自转」的累积增量（快照末两列），作用在已选好的初始基向量上；
-    与 _fixed_quad_basis 的基角（particle_yaw/pitch）是两回事，不会重复转。
-
-    两者都为 0 时原样返回（绝大多数子系统走这条快路径，不做任何三角运算）。
-    转轴沿世界 +X / +Y，与 rotation_speed_pitch / _yaw 的语义对应。
+    这是「三轴自转」的累积增量（快照末四列的前两项），作用在已选好的初始
+    基向量上；与 _fixed_quad_basis 的基角（particle_yaw/pitch）是两回事。
+    引擎 pitch 绕 +X（Blender 仍 +X）；引擎 yaw 绕 +Y，经 (x,-z,y) 映射为
+    Blender +Z（旧实现误绕 Blender +Y）。roll 绕面片法线，已并入 snapshot
+    的 ang，由调用方在基向量确定后应用。两者都为 0 时原样返回。
     """
-    if p_ang == 0.0 and y_ang == 0.0:
-        return right, up
-    if p_ang != 0.0:
-        cp, sp = math.cos(p_ang), math.sin(p_ang)
-        right = (right[0], right[1] * cp - right[2] * sp,
-                 right[1] * sp + right[2] * cp)
-        up = (up[0], up[1] * cp - up[2] * sp, up[1] * sp + up[2] * cp)
-    if y_ang != 0.0:
-        cy, sy = math.cos(y_ang), math.sin(y_ang)
-        right = (right[0] * cy + right[2] * sy, right[1],
-                 -right[0] * sy + right[2] * cy)
-        up = (up[0] * cy + up[2] * sy, up[1], -up[0] * sy + up[2] * cy)
-    return right, up
+    return orient_particle_basis(right, up, p_ang, y_ang)
 
 
 def _rot_about(axis, v, ang):
@@ -341,21 +330,9 @@ def _build_arrays_np(snap, n, cap, right, up, sheet_x, sheet_y, do_sheet,
     # 三轴自转：逐粒子转基向量。全部为 0 时（绝大多数子系统）跳过，省掉两次
     # (n,3) 的三角运算。
     if np.any(p_ang) or np.any(y_ang):
-        cp, sp = np.cos(p_ang)[:, None], np.sin(p_ang)[:, None]
-        cy, sy = np.cos(y_ang)[:, None], np.sin(y_ang)[:, None]
-        # 把基向量广播成 (n,3)，再逐粒子旋转（绕 X 转 pitch，再绕 Y 转 yaw）
-        R = np.broadcast_to(R, (n, 3)).copy()
-        U = np.broadcast_to(U, (n, 3)).copy()
-        Rx0 = R[:, 0].copy()
-        Rx1 = R[:, 1] * cp[:, 0] - R[:, 2] * sp[:, 0]
-        Rx2 = R[:, 1] * sp[:, 0] + R[:, 2] * cp[:, 0]
-        Ux1 = U[:, 1] * cp[:, 0] - U[:, 2] * sp[:, 0]
-        Ux2 = U[:, 1] * sp[:, 0] + U[:, 2] * cp[:, 0]
-        Ux0 = U[:, 0].copy()
-        R = np.stack([Rx0 * cy[:, 0] + Rx2 * sy[:, 0], Rx1,
-                      -Rx0 * sy[:, 0] + Rx2 * cy[:, 0]], axis=1)
-        U = np.stack([Ux0 * cy[:, 0] + Ux2 * sy[:, 0], Ux1,
-                      -Ux0 * sy[:, 0] + Ux2 * cy[:, 0]], axis=1)
+        # pitch 绕 Blender/引擎 +X，然后 yaw 绕引擎 +Y 对应的 Blender +Z；
+        # 与纯 Python _orient_basis 共用 coordinates 中的公式与轴定义。
+        R, U = orient_particle_basis_arrays(R, U, p_ang, y_ang)
         r2 = R * c[:, None] - U * s[:, None]                    # (n,3)
         u2 = R * s[:, None] + U * c[:, None]
     elif per_particle_basis:

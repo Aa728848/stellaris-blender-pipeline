@@ -20,6 +20,8 @@ import os
 import re
 import sys
 
+from .coordinates import asset_to_world, force_to_world
+
 DATA_LOG = logging.getLogger("io_pdx.particles.parser")
 
 # 顶层块名，出现这些 key 的块按其类型处理
@@ -342,8 +344,12 @@ class PdxForce:
         self.type = str(t.value).strip('"') if t is not None and t.value is not None else ""
         name_node = node.child("name")
         self.name = str(name_node.value).strip('"') if name_node is not None and name_node.value is not None else ""
-        self.position = _vec3(node.child("position"))
-        self.direction = _vec3(node.child("direction"))
+        # Force vectors use the same particle-asset convention as subsystem.position:
+        # asset (x,y,z) -> game world (z,y,-x). yaw rotates both position and direction
+        # about game +Y (right-handed), matching CWTools forceDirection/forcePosition.
+        self.position, self.direction = force_to_world(
+            _vec3(node.child("position")), _vec3(node.child("direction")),
+            _pair(node.child("yaw"))[0])
         self.local_force = _bool(node.child("local_force"))
         self.yaw = _pair(node.child("yaw"))[0]
         self.division = _pair(node.child("division"), 16.0)[0]
@@ -429,8 +435,7 @@ class PdxSubsystem:
             a = None
         self.alpha = _triplet(a, 255.0)
         # position 轴序与世界不同：放 +X 写 pz，放 +Z 写 -px。
-        _p = _vec3(node.child("position"))
-        self.position = (_p[2], _p[1], -_p[0])
+        self.position = asset_to_world(_vec3(node.child("position")))
 
         self.start = _pair(node.child("start"))
         self.duration = _pair(node.child("duration"), -1.0)

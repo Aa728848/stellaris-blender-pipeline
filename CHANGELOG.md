@@ -16,6 +16,7 @@
 
 | 版本 | 主题 | 要点 |
 | --- | --- | --- |
+| **0.3.3** | 粒子轴向复核 | 逆向源码+CWTools 核对并修正力场向量/yaw、盒发射器轴分配与三轴自转映射 |
 | **0.3.2** | Blender 制作手册 | 直接告诉执行模型材质、绑定、权重、动画、定位器的导出约束与验收字段 |
 | **0.3.1** | AI 在环工作流 | AI 可自主写 Blender 脚本制作模型/绑定/动画，pdxflow 验收，人工接受 |
 | **0.3.0** | 普通模型导入 | OBJ/FBX + 原始贴图 → PDX DDS、材质、定位器、已有绑定/动画、原生导出与暂存 mod |
@@ -23,6 +24,30 @@
 | **0.2.2** | 文档与视觉入口 | 双语首页改版；插件长文迁入独立文档；全部文档统一页头与导航 |
 | **0.2.1** | AI Skill 工作流 | 安装、贴图、模型、动画、定位器、蒙皮与绑定按需读取 |
 | **0.2.0** | 首个公开硬化版本 | 真实 shader 通道、候选评审门禁、蒙皮夹具、动画通道保真 |
+
+## 0.3.3 — 2026-12-20
+
+> 完成粒子 TODO 的四项轴向复核：依据 Stellaris 4.6 反编译、CWTools 粒子模拟与回归修正预览，不改源资产或写入游戏文件。
+
+### 修正
+
+- **盒发射器**：`box_emitter_x` 改为散开在世界 Z、`y` → Y、`z` → X（与 CWTools `initialPosition` 一致）。反编译 `BoxEmitter` 表明三路是对称零中心变化量，所以单轴正负号不改变分布，真正错的是旧实现的 X/Z 分配。
+- **力场**：`PdxForce` 解析 `position`/`direction` 时资产→世界 `(z,y,-x)`，并绕世界 +Y 应用 `force.yaw` 到两者；标量与 numpy 模拟使用转换后的值，不再直接使用资产原始轴或忽略 yaw。
+- **自转**：独立纯模块 `pdx_particles/coordinates.py` 统一标量/numpy 预览；`rotation_speed_pitch` 绕 Blender X，`rotation_speed_yaw` 按引擎 +Y→Blender +Z（修掉旧 Blender +Y），`roll`/基础 `rotation_speed` 保持绕面片法线的面内角。
+- **导出复查**：确认原生模型导出仍用 `SPACE_MATRIX`/`swap_coord_space` 写二进制 `(Gx,Gy,-Gz)`，粒子 `game_to_blender` 仅供预览且没有遗漏的粒子导出器；审查结论写入 TODO 与使用注意事项。
+
+### 验证摘要
+
+| 验证项 | 结果 |
+| --- | --- |
+| 主机全套 + 新增粒子测试 | 33 tests passed；解析力场+yaw、标量/向量加速、box 三轴、pitch/yaw 标量+numpy、roll 面内角 |
+| CWTools / 逆向依据 | CWTools `assetVectorToWorld`、`rotateYawVector`、`initialPosition`、`writeBillboardAxis`；`stellaris_4.6_source.cpp` 的 `BoxEmitter` 及其随机采样回调、`FetchEmitterData` |
+| Blender 原基线（Blender 5.3.1） | `tools/qualify.py`：release 16 passed / 0 failed，animation 56 passed / 0 failed；没有启动游戏做实机观感 A-B |
+
+### 未包含
+
+- 不改写 CWTools 上游或逆向库；不声称任意粒子效果与游戏逐帧一致。
+- 预览仍是近似模拟，新增测试只固定已核对的轴向、符号与数值关系。
 
 ## 0.3.2 — 2026-12-20
 

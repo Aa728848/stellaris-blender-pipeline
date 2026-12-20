@@ -188,9 +188,10 @@ if box_sys:
         check("box 样本生成了粒子", False)
     else:
         print("    发射点跨度 x={0:.3f} y={1:.3f} z={2:.3f}".format(*spans))
-        check("box 的 z 轴确实散开（未读入时恒为 0）", spans[2] > 1e-6,
-              "z 跨度 {0:.4f}".format(spans[2]))
-        decl = (abs(st.box_half_x) * 2, abs(st.box_half_y) * 2, abs(st.box_half_z) * 2)
+        # CWTools/reverse mapping: box_emitter_x -> world +Z, y -> +Y, z -> +X.
+        check("box_emitter_z 确实散开在世界 X 轴（未读入或仍按旧轴时 X 为 0）", spans[0] > 1e-6,
+              "X 跨度 {0:.4f}".format(spans[0]))
+        decl = (abs(st.box_half_z) * 2, abs(st.box_half_y) * 2, abs(st.box_half_x) * 2)
         bad = [n for n, sp_, d in zip("xyz", spans, decl) if d > 0 and sp_ <= 1e-6]
         check("声明非零的轴都有分布", not bad,
               "缺失轴: {0}".format(bad) if bad else "与声明一致")
@@ -971,7 +972,7 @@ print()
 print("=" * 78)
 print("6. 三轴自转 rotation_speed_pitch / _yaw / _roll")
 print("=" * 78)
-print("   三个轴按世界轴平铺（pitch→X、yaw→Y、roll→Z），182 个子系统用到。")
+print("   pitch 绕引擎世界 X；yaw 绕引擎世界 Y（Blender 空间为 +Z）；roll 绕面片法线。182 个子系统用到。")
 
 axis_subs = [(sy, sb) for sy in lib.systems.values() for sb in sy.subsystems
              if (sb.rotation_speed_pitch[0] or sb.rotation_speed_yaw[0]
