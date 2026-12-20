@@ -97,10 +97,25 @@ def reset_scene(ui):
     return user
 
 
+def configure_test_preferences(game_root):
+    """Point the addon's asset browser at the test game in a factory-startup run."""
+    try:
+        entry = bpy.context.preferences.addons.get("io_pdx_mesh")
+        if entry is None or entry.preferences is None:
+            return False
+        entry.preferences.vanilla_root = game_root
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main():
     print("animation + clear-scope check")
     if not enable_addon():
         print("SKIP: could not enable addon")
+        return 2
+    if not configure_test_preferences(GAME):
+        print("SKIP: could not configure addon preferences")
         return 2
     if not os.path.isdir(GAME):
         print("SKIP: game root not found:", GAME)
