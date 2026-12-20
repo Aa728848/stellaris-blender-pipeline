@@ -149,4 +149,17 @@ class SkillPackagingTests(unittest.TestCase):
         self.assertIn('generated_pending_review',textures); self.assertIn('installed=false',textures); self.assertIn('没有内置模型', (root.parent/'SKILL.md').read_text(encoding='utf-8'))
         for phrase in ('权重绘制','自动建骨架','没有新增、删除、移动或重命名 locator','不代表任意绑定/权重都能自动制作'): self.assertIn(phrase,assets)
 
+class DocumentationLayoutTests(unittest.TestCase):
+    def test_public_docs_share_landing_layout_and_have_valid_relative_links(self):
+        root=Path(__file__).resolve().parents[1]; import re, xml.etree.ElementTree as ET
+        pages=('readme.md','readme.en.md','CHANGELOG.md','使用注意事项.md','docs/pipeline.md','docs/qualification.md','docs/blender-addon.md','docs/blender-addon.en.md')
+        for rel in pages:
+            page=root/rel; text=page.read_text(encoding='utf-8'); self.assertTrue(text.startswith('<div align="center">'),rel); self.assertIn('https://img.shields.io/',text,rel)
+            links=re.findall(r'\[[^]]*\]\(([^)]+)\)',text)+re.findall(r'<img[^>]+src="([^"]+)"',text)
+            for link in links:
+                if link.startswith(('http://','https://','#')): continue
+                target=(page.parent/link.split('#')[0]).resolve(); self.assertTrue(target.exists(),f'{rel}: missing relative link {link}')
+        self.assertIn('## 0.2.2',(root/'CHANGELOG.md').read_text(encoding='utf-8'))
+        self.assertIsNotNone(ET.parse(root/'docs/assets/pdxflow-overview.svg').getroot())
+
 if __name__=='__main__': unittest.main(verbosity=2)

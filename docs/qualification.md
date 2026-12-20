@@ -1,4 +1,26 @@
-# 受控基线与验收记录
+<div align="center">
+
+# 验收基线
+
+**先固定环境与范围，再谈测试通过。**
+
+Phase 1 Blender 回归记录 · release / animation
+
+[![Home](https://img.shields.io/badge/home-stellaris--blender--pipeline-E0A84B.svg)](../readme.md)
+[![pdxflow](https://img.shields.io/badge/read-pdxflow%20pipeline-57B8A8.svg)](pipeline.md)
+[![Add-on](https://img.shields.io/badge/read-Blender%20add--on%20guide-E0A84B.svg)](blender-addon.md)
+
+</div>
+
+> 本页记录插件原始回归基线，不等于全部游戏内验收，也不包含后续 pdxflow 硬化测试的完整结果；后者见[流水线实测证据](pipeline.md)。
+
+## 本页导读
+
+| 章节 | 内容 |
+| --- | --- |
+| 基线来源 | 上游版本、本地初始提交与许可 |
+| Phase 1：本机 Blender 资格验收 | 环境、运行入口、实测结果 |
+| 仍未完成 | 不计入通过范围的事项 |
 
 ## 基线来源
 
