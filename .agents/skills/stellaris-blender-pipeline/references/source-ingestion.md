@@ -4,7 +4,7 @@
 
 ## 先回答三个事实
 
-1. 源是 OBJ 还是 FBX？OBJ 通常只有几何/UV/材质名，没有骨架动画；内置 source 不自动绑定。但 AI 可以按[AI Blender 制作](ai-authoring.md)自主写脚本制作 rig/权重/动画，导出中间 FBX 后再走这里验收，不能未经验证先承诺质量。
+1. 源是 OBJ 还是 FBX？OBJ 通常只有几何/UV/材质名，没有骨架动画；内置 source 不自动绑定。需要时可按[Blender 制作与验收手册](authoring.md)写脚本制作 rig/权重/动画，导出中间 FBX 后再走这里验收，不能未经验证先承诺质量。
 2. 材质是什么、实际名是什么？先 `source probe --input ... --out ...`，读 `scene.meshes[].materials[].name`。不能凭文件名猜源材质名。
 3. 贴图是哪类？raw 基础色可转 DDS；标准 RGB 切线法线可重排；roughness/metalness/faction_mask/specular_strength 必须声明为灰度输入。合并 ORM 先拆，不知道法线方向时先问/验证，不能把通用 PBR 图冒充成品 PDX。
 

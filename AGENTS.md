@@ -29,7 +29,7 @@
 | `docs/source-ingestion.md` | OBJ/FBX 配方的输入、处理、定位器/绑定/动画传递、输出与未保证范围 |
 | `docs/blender-addon.md` / `.en.md` | 插件完整功能、修复、粒子预览与已知限制 |
 | `使用注意事项.md` | 操作经验、排错与验收陷阱 |
-| `.agents/skills/stellaris-blender-pipeline/` | AI 在环主入口及安装、贴图/shader、模型/动画/蒙皮、AI Blender 制作参考 |
+| `.agents/skills/stellaris-blender-pipeline/` | 直接面向执行模型的 Skill 主入口及安装、贴图/shader、模型/动画/蒙皮、Blender 制作与验收手册 |
 | `docs/ai-workflow.md` | AI、用户与确定性工具的职责、闭环、边界与示例 |
 | `artifacts/` | 被忽略的本机验收证据；不得提交或自动上传第三方 mod 素材 |
 
@@ -158,9 +158,11 @@ python -m pdxflow doctor
 
 ## 8. Skill 维护
 
-- 主入口 `.agents/skills/stellaris-blender-pipeline/SKILL.md` 只做分流、授权、通用工作方式和红线；详细流程放 `references/installation.md`、`textures-and-shaders.md`、`model-animation.md`、`source-ingestion.md`、`ai-authoring.md`，按需加载。
-- AI 创作（建模、绑定、权重、动画、重定向等）允许通过 Blender 代码进行；Skill 不得用“没有 CLI”劝退。要求先读 `ai-authoring.md`，保留脚本、新目录中间产物，把结果送入原生导出与验收。AI 自身执行通过不等于资产已验收；审美、风险例外、实机和最终接受归用户。
+- 主入口 `.agents/skills/stellaris-blender-pipeline/SKILL.md` 只做分流、授权、通用工作方式和红线；详细流程放 `references/installation.md`、`textures-and-shaders.md`、`model-animation.md`、`source-ingestion.md`、`authoring.md`，按需加载。
+- AI 创作（建模、绑定、权重、动画、重定向等）允许通过 Blender 代码进行；Skill 不得用“没有 CLI”劝退。要求先读 `authoring.md`，保留脚本、新目录中间产物，把结果送入原生导出与验收。AI 自身执行通过不等于资产已验收；审美、风险例外、实机和最终接受归用户。
 - Skill 描述同时覆盖英文触发词与中文资产词（模型、贴图、动画、定位器、蒙皮、绑定）。新增命令先有真实 CLI 与测试，再写入 Skill；自动绑定、权重绘制、任意 locator 编辑属于 AI 可尝试的 Blender 制作，不得写成 pdxflow 内置或未经证据保证的结果。
+- `references/authoring.md` 是面向执行模型的制作手册，使用直接操作语气，不重复“AI 可以/不可以”的元叙述。权限与项目能力边界放在主入口红线及公开工作流文档。
+- 修改导出器的材质节点追踪、首根骨/权重处理、fps/通道规则、Empty/locator 导出或相关 worker 时，同步 `authoring.md` 的事实与 `tests/test_pdxflow.py` 的护栏断言。
 - 移动参考文件或改相对路径后跑主机测试；Skill 是操作知识，不承诺自动授予终端、文件或安装权限。
 
 ## 9. 交付时怎么说

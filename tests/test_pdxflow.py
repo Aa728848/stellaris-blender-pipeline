@@ -138,7 +138,8 @@ class SkillPackagingTests(unittest.TestCase):
         import re
         files=sorted(root.rglob('*.md')); self.assertGreaterEqual(len(files),4)
         main=(root/'SKILL.md').read_text(encoding='utf-8'); self.assertTrue(main.startswith('---\nname: stellaris-blender-pipeline\ndescription:'))
-        for phrase in ('安装','贴图','模型','动画','定位器','蒙皮','绑定','导入','导出','pdxflow 内核没有这些通用创作命令','AI 可以自主编写 Blender'): self.assertIn(phrase,main)
+        for phrase in ('安装','贴图','模型','动画','定位器','蒙皮','绑定','导入','导出','pdxflow 内核没有这些通用创作命令','自主制作','Blender `bpy` 脚本'): self.assertIn(phrase,main)
+        self.assertNotIn('AI',main)  # 直接对执行模型说明操作，不重复元叙述。
         for f in files:
             for _,link in re.findall(r'\[([^]]+)\]\(([^)]+)\)',f.read_text(encoding='utf-8')):
                 if '://' in link or link.startswith('#'): continue
@@ -148,12 +149,12 @@ class SkillPackagingTests(unittest.TestCase):
         textures=(root/'textures-and-shaders.md').read_text(encoding='utf-8'); assets=(root/'model-animation.md').read_text(encoding='utf-8')
         self.assertIn('generated_pending_review',textures); self.assertIn('installed=false',textures); self.assertIn('没有内置模型', (root.parent/'SKILL.md').read_text(encoding='utf-8'))
         for phrase in ('权重绘制','自动建骨架','不代表任意绑定/权重都能自动制作'): self.assertIn(phrase,assets)
-        authoring=(root/'ai-authoring.md').read_text(encoding='utf-8'); self.assertIn('AI Blender 制作',authoring); self.assertIn('bpy',authoring)
-    def test_ai_workflow_permissions_evidence_and_human_acceptance_are_explicit(self):
+        authoring=(root/'authoring.md').read_text(encoding='utf-8'); self.assertIn('Blender 制作与验收手册',authoring); self.assertIn('bpy',authoring)
+    def test_authoring_handbook_grounds_material_rig_weight_animation_and_locator_rules_in_exporter(self):
         root=Path(__file__).resolve().parents[1]; skill=root/'.agents/skills/stellaris-blender-pipeline'
-        main=(skill/'SKILL.md').read_text(encoding='utf-8'); authoring=(skill/'references/ai-authoring.md').read_text(encoding='utf-8'); public=(root/'docs/ai-workflow.md').read_text(encoding='utf-8')
-        for phrase in ('AI 制作不等于已验证','自主编写 Blender Python','AI 可以自主编写 Blender `bpy` 脚本完成','有界修复','审美','实机接受'): self.assertIn(phrase,main)
-        for phrase in ('脚本执行成功 ≠ 资产正确','只看 `exit 0` 或截图不够','不自动提交/发布仓库','需要额外定义/测试'): self.assertIn(phrase,authoring)
+        main=(skill/'SKILL.md').read_text(encoding='utf-8'); authoring=(skill/'references/authoring.md').read_text(encoding='utf-8'); public=(root/'docs/ai-workflow.md').read_text(encoding='utf-8')
+        for phrase in ('不会自动归一化','action slot','ignore_source_empties','按报告修复','不无限试错','审美','实机接受'): self.assertIn(phrase,main)
+        for phrase in ('PDX_MAXSKININFS = 4','不超过四个影响时导出器不会替你归一化','rig.data.bones[0]','第一个 Armature modifier','obj.data is None','Base Color → `diff`、Roughness → `spec`、Normal → `n`','active object','samples=end-start+1','多动画配方要逐个再导入/解析','ignore_source_empties: true','实际写出的名称'): self.assertIn(phrase,authoring)
         for phrase in ('AI 通过 Blender 创作，当前非内置命令','脚本退出 0 不等于资产正确','人工','不替用户做审美决定'): self.assertIn(phrase,public)
 
 class DocumentationLayoutTests(unittest.TestCase):

@@ -35,7 +35,7 @@ python -m pdxflow render-preview --blend artifacts/model/<saved>.blend --out art
 
 - 默认 strict。先读报告和日志，再汇报哪些材质 applied、profile/fidelity 是什么、输出在哪。发生未验证 shader 拒绝时解释具体设置；`--unsupported-shader-policy keep` 需用户明确同意，keep 只是保留未知材质原样，不是“全部重建成功”。
 - 同名不同内容 DDS 默认拒绝；只有用户决定并同意后才加 `--allow-ambiguous`，报告必须保留歧义及副本来源。
-- `--save-blend` 生成可审阅场景，`render-preview` 无界面渲染近似图。AI 能看图时检查轮廓、缺失材质/明显错色，不能从缩略图保证引擎灯光数值。
+- `--save-blend` 生成可审阅场景，`render-preview` 无界面渲染近似图。有看图能力时检查轮廓、缺失材质/明显错色，不能从缩略图保证引擎灯光数值。
 - 导出是原生 `.mesh`。再跑 `blender inspect`（独立输出目录）和 `cwtools-check`，比较形状/子网格/三角面/材质图像/骨架/locators；数值相等或作者确认之前不称保真完成。
 
 ## 3. 动画往返与保真
@@ -55,7 +55,7 @@ python -m pdxflow cwtools-check --mesh artifacts/anim/<OUT>.mesh --anim artifact
 
 - **诊断现有绑定**：检查 armature 数量/骨数、每网格 armature modifier、顶点组数、加权/未加权顶点、最大影响数。真实原版头像回归中 11 个网格均有 armature modifier 和权重，30 骨，最多 4 个影响；这仅是该资产结果。
 - **多材质槽**：报告每网格材质槽/材质列表，检查各槽 shader 和图像是否存在。原生导出再导入可验证槽位、权重、材质是否正确保留。公开回归的多材质蒙皮是“真实头像 rig + 程序拆出第二个材质槽”的夹具：11 网格、12 槽、12 skinned submeshes，不代表任意绑定/权重都能自动制作。
-- **请求自动绑定/改权重/重定向**：pdxflow 内核没有这些创作命令，AI 不必因此拒绝任务。可以读[AI Blender 制作](ai-authoring.md)，自主编写 `bpy` 脚本创建/修改骨架、顶点组、权重或动作，写出中间 FBX/.blend，再经源导入/原生导出验收。脚本产物属于 AI 制作而非内置保证；AI 不伪造权重结果，也不能把 CWTools 能解析当作游戏内变形正确。
+- **请求自动绑定/改权重/重定向**：pdxflow 内核没有这些创作命令，不要因此停下。读[Blender 制作与验收手册](authoring.md)，直接编写 `bpy` 脚本创建/修改骨架、顶点组、权重或动作，写出中间 FBX/.blend，再经源导入/原生导出验收。脚本产物属于制作结果而非内置保证；不伪造权重结果，也不能把 CWTools 能解析当作游戏内变形正确。
 
 ## 6. 独立交付与最终验收
 

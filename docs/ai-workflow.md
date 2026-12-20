@@ -39,7 +39,7 @@
 | 显式材质映射、声明式 locator、传递已有 FBX rig/权重/Action | pdxflow `source build` 原生 | 配方与实际导入名称、权重/locator/动画报告 |
 | 新制造型、修改拓扑/UV、建立或修改骨架、分配权重、制作/重定向动画 | **AI 通过 Blender 创作，当前非内置命令** | AI 脚本/中间 FBX + pdxflow 再导入与人工变形验收 |
 
-AI Skill 的渐进入口在 [SKILL.md](../.agents/skills/stellaris-blender-pipeline/SKILL.md)，制作细则在 [AI Blender 制作](../.agents/skills/stellaris-blender-pipeline/references/ai-authoring.md)。原生支持的配方字段与命令见[源模型导入](source-ingestion.md)和 [pdxflow 流水线](pipeline.md)。
+AI Skill 的渐进入口在 [SKILL.md](../.agents/skills/stellaris-blender-pipeline/SKILL.md)，制作细则在 [Blender 制作与验收手册](../.agents/skills/stellaris-blender-pipeline/references/authoring.md)。原生支持的配方字段与命令见[源模型导入](source-ingestion.md)和 [pdxflow 流水线](pipeline.md)。
 
 ## 示例：从方向到可复查产物
 

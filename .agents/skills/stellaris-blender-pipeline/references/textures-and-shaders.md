@@ -34,7 +34,7 @@ python -m pdxflow textures generate --gfx <FILE.gfx> --mod-root <MOD_ROOT> --gam
 
 请求包含 slot、目标 DDS 名、setting、尺寸、提示词、输出路径。normal 请求要求直接输出 PDX RRxG；specular 请求直接输出 PDX RGBA 约定。提供方超时、非零退出、未产出、格式/尺寸不符或近纯色（RGB 最大通道标准差 <0.25）都进 `rejected`，不进评审。
 
-成功生成的候选状态是 `generated_pending_review`。AI 可以展示统计和预览图帮助检查，但不能自行伪造“用户已审美通过”。需要用户或获授权评审者提供记录：
+成功生成的候选状态是 `generated_pending_review`。可以展示统计和预览图帮助检查，但不能自行填写“用户已审美通过”。需要用户或获授权评审者提供记录：
 
 ```json
 {"schema":1,"decisions":[{"target_name":"Hull.dds","approved":true,"reviewer":"评审者","notes":"具体检查结论"}]}
