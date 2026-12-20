@@ -2,7 +2,13 @@
 from __future__ import annotations
 import json, os, shutil, subprocess, tempfile
 from pathlib import Path
-def default_cwtools_root(): return os.environ.get('PDXFLOW_CWTOOLS_ROOT') or r'C:\Users\A\Documents\cwtools-vscode'
+def default_cwtools_root():
+    explicit=os.environ.get('PDXFLOW_CWTOOLS_ROOT')
+    if explicit: return explicit
+    # As a submodule, pdxflow/cwtools.py -> pdxflow -> child -> submodules -> cwtools-vscode.
+    parent=Path(__file__).resolve().parents[3]
+    if (parent/'client'/'webview'/'pdxMeshParser.ts').is_file(): return str(parent)
+    return r'C:\Users\A\Documents\cwtools-vscode'
 def check_with_cwtools(mesh:str|Path,anim:str|Path|None=None,root:str|Path|None=None,timeout:int=120,compare_anim:str|Path|None=None) -> dict:
     root=Path(root or default_cwtools_root()).resolve(); parser=root/'client'/'webview'/'pdxMeshParser.ts'; tsnode=root/'node_modules'/'ts-node'/'register'
     if not parser.is_file(): raise FileNotFoundError('CWTools parser not found: '+str(parser))

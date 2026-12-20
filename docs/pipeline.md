@@ -13,7 +13,7 @@ $env:PDXFLOW_GAME_ROOT = 'D:/Steam/steamapps/common/Stellaris'
 $env:PDXFLOW_BLENDER = 'D:/Steam/steamapps/common/Blender/blender.exe'
 ```
 
-`PDXFLOW_GAME_ROOT`、`PDXFLOW_BLENDER` 可省略以使用本机默认值；也可逐命令传 `--game-root`、`--blender`。验收 CWTools 需要使用本机已有依赖的 CWTools 工作区，默认 `C:/Users/A/Documents/cwtools-vscode`，可用 `PDXFLOW_CWTOOLS_ROOT` 或 `--cwtools-root` 指定。
+`PDXFLOW_GAME_ROOT`、`PDXFLOW_BLENDER` 可省略以使用本机默认值；也可逐命令传 `--game-root`、`--blender`。验收 CWTools 需要使用本机已有依赖的 CWTools 工作区，默认自动定位父仓库（从子模块相对路径解析；独立检出时可用 `PDXFLOW_CWTOOLS_ROOT` 或 `--cwtools-root` 指定）。
 
 ## 命令地图
 
