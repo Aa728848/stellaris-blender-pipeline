@@ -1,33 +1,50 @@
 ---
 name: stellaris-blender-pipeline
-description: Use for Stellaris .mesh/.anim/.gfx/.asset assets, PDX DDS textures, Blender material rebuilds, locator/animation export, or staged mod qualification with pdxflow.
+description: Use for Stellaris asset production with pdxflow - model import/export/rebuild, DDS textures and shader channels, animation round trips, locators, skin-weight inspection, rigging checks and staged mod qualification (.mesh/.anim/.gfx/.asset). 当用户要求盘点、制作、重建、导出或验收 Stellaris 模型、贴图、动画、定位器、蒙皮或绑定资产时使用。
+license: GPL-3.0-only
 ---
 
 # Stellaris Blender 资产流水线
 
-将用户的自然语言资产请求落为 `pdxflow` 命令；不手工改游戏二进制，不把预览或测试描述成游戏内验收。
+把用户的自然语言资产请求变成可审计的 `pdxflow` 命令。用户只说目标，AI 负责确认文件、运行只读诊断、选择流程、执行工具和报告证据；不手工改二进制，不把预览、夹具或占位图说成游戏成品。
 
-## 开始前
+## 先判断任务属于哪条流程
 
-1. 明确输入 mod、目标 `gfx`/`.mesh`/`.anim` 与期望输出；缺少美术选择才询问，技术事实自行检查。
-2. 用 `todo_write` 列出盘点→贴图→材质/绑定/动画/locator→导出→预览→暂存→验收。读取 [流水线与边界](../../../docs/pipeline.md)。
-3. 保留源 mod 只读；所有输出放新目录（本地约定 `artifacts/`，已被忽略）。若目标与输入重叠，停止并改用独立暂存。
+| 用户目标 | 先做什么 | 能交付什么 | 详细流程 |
+| --- | --- | --- | --- |
+| 安装、环境报错、第一次使用 | `python -m pdxflow doctor` | 缺失依赖/路径清单与可运行环境 | [安装与启动](references/installation.md) |
+| 模型、贴图、shader、缺失图或生成候选 | `inspect-gfx` → `shader-info` | 缺口报告、正确编码 DDS、待审 PNG 或已晋升 DDS | [贴图与 shader](references/textures-and-shaders.md) |
+| 模型导入、材质重建、预览、导出 | `blender inspect` → `blender rebuild` | 独立 `.blend`、预览、`.mesh`、报告 | [模型、动画与蒙皮](references/model-animation.md) |
+| 动画往返、时长、关键帧、通道 | `blender inspect --anim` 或 `rebuild --anim` → `cwtools-check --compare-anim` | 数值与通道布局对照报告 | [动画、定位器与蒙皮](references/model-animation.md) |
+| 定位器、骨架、蒙皮权重、材质槽 | 先只读 `blender inspect` | 现有绑定/权重/挂点的体检与原生往返证据 | [动画、定位器与蒙皮](references/model-animation.md) |
+| 做成独立 mod、打包、最终验收 | `manifest` / `stage-mod` → 再盘点 | 新命名、自包含暂存目录和验收清单 | [模型、动画与蒙皮](references/model-animation.md) |
 
-## 执行顺序
+## 每次任务的工作方式
 
-1. `python -m pdxflow doctor`；基线回归用 `python tools/qualify.py`，主机单测用 `python -m unittest discover -s tests -v`。
-2. `inspect-gfx`、`inspect-asset` 得事实。缺失、歧义、未引用分别报告；不得把歧义当通过。
-3. 手绘贴图：PNG/TGA → `textures convert`。先 `shader-info`/`--help` 确认编码：法线 `pack-normal` 写 G/A 与 B 自发光；`pack-specular` 写 R阵营、G=sqrt(高光强度)（默认 G≈81 对应约0.04 F0，不是保留255）、B金属重映射、A=glossiness。不要对已打包 PDX 贴图二次打包。
-4. 缺图时 `textures candidates` 只生成明确标记的占位图；成品美术候选可由外部提供方经 `textures generate --provider-cmd ...` 写 RGBA PNG，必须技术 QA 且视觉评审。只有明确批准、评审记录非空且哈希未变的候选才用 `textures promote` 压到新的 approved 目录；它不安装、不保证艺术质量。若外部提供方输出通用 metallic-roughness 或标准 RGB 法线，不能直接声明已符合 PDX 通道。
-5. `blender inspect` 检查材质图像、rig、动作、每网格权重覆盖与 locator。`blender rebuild` 默认 `strict`：出现未验证 shader 就拒绝；只有用户明确接受近似/保留范围才用 `--unsupported-shader-policy keep`，并报告 applied/kept/untouched。`--allow-ambiguous` 必须记录警告；缺失引用默认拒绝。用 `--save-blend` 保存可审阅场景。PBR、加法光、头像的预览保真不同，不能把 `approximate_blend` 说成引擎等价。
-6. `render-preview` 生成 Blender 近似预览；视觉查看成图。这只是 Blender 预览，不等于游戏实机。
-7. `cwtools-check` 用真正 CWTools 解析器读取导出网格/动画；非静态动画加 `--compare-anim` 核对采样、时长、骨名、通道布局与四元数符号等价后的数值误差。通道布局/文件大小相同仍不保证字节一致。
-8. 需要交付独立资产时：`manifest` → 审核/调整前缀与动画/状态 → `build-package` 或 `stage-mod`。暂存新命名不得与源冲突；保存来源哈希、复制依赖和归档。对暂存目录再跑 `inspect-gfx`、`inspect-asset` 与 `blender inspect`。
-9. 最终验收列出：通过项、数值证据、产物绝对路径、仍待人工（真实游戏/艺术选择/未验证 shader）。只有完成目标才向用户作最终交付。
+1. **先收集事实**：确认 mod 根、游戏根、目标 `.gfx`/`.asset`/`.mesh`/`.anim`；没给目标时先做只读盘点，不猜文件。多步任务维护待办：诊断 → 资产处理 → 预览/评审 → 导出 → 验收。
+2. **环境已配置就直接工作**：先跑 `python -m pdxflow doctor`；用户只是问概念时不安装东西。缺依赖或路径时读安装参考，需要修改用户环境（pip 安装、系统软件、环境变量）先取得同意。
+3. **只读打开，写入另开目录**：源 mod 永不覆盖；输出放新的 `artifacts/<任务>/` 或用户指定目录。执行会生成或覆盖文件的命令前，说明输入、明确输出目录与限制；不递归删除，不自动安装到 Blender 配置。
+4. **按范围加载说明**：主文件只做分流；安装问题读安装参考，贴图与 shader 读贴图参考，模型/动画/绑定读资产参考。通道公式、发布记录与未验证边界以[流水线文档](../../../docs/pipeline.md)为准，不凭记忆发明参数。
+5. **失败要解释并停下**：strict 拒绝未验证 shader、缺失贴图、DDS 截断、歧义、哈希变更或评审缺失都是门禁结果，不改旗标硬绕。只有用户明确接受相应风险时才选 `keep` 或 `--allow-ambiguous`，并把例外写入报告。
+6. **验收再交付**：报告通过了什么、数值/路径证据是什么、哪些只是 Blender/CWTools 验收、哪些仍需真实游戏或美术决定。不要只回复“完成了”。
+
+## 能力边界（对用户如实说明）
+
+- `blender inspect` 与原生导入/导出支持现有模型、UV、材质图像、骨架、权重、动作和 locator 的检查与往返；`rebuild` 负责 profile-aware 预览材质与导出，不是通用 Blender 建模器。
+- **自动创建 rig、重新绑定、权重绘制、移动/新增 locator、任意拓扑或复杂多材质创作，当前没有专用 pdxflow 命令。** 可以体检现有资产、指出缺失权重或槽位并验证用户/Blender 修改后的原生导出，但不能声称 AI 已自动完成这些编辑。
+- PBR 通道按核实的 HLSL，但 Blender 光照仍是近似；`PdxMeshAlphaAdditive`/`PdxMeshPortrait` 是标记为 `approximate_blend` 的预览，其他未列 shader 默认拒绝或只在 keep 下保留原材质。
+- `textures candidates` 是占位；`textures generate` 只连接外部提供方并做技术 QA。没有内置模型、模型凭据或生成式美术质量保证；评审记录是用户提供的批准依据。
+
+## 简短触发示例
+
+- “先只读盘点这个 mod 缺哪些贴图，哪些 shader 不能重建。” → 安装参考只在实际报错时读；运行盘点并解释缺失/歧义。
+- “把法线和粗糙度图做成 PDX DDS，但不要动我的源文件。” → 先确认编码，不把已经打包的图二次打包。
+- “导入这个舰船，重建能重建的材质，保存预览和导出。” → strict 默认；若拒绝，报告涉及哪些设置再询问是否接受 keep，不默默降低门禁。
+- “核对这次重导出的动画有没有变时长或丢定位器。” → 数值、通道布局、locator 名与数量分别报告，不等同于字节比较。
 
 ## 红线
 
-- 不安装到用户 Blender 配置，不覆盖源 `.mesh/.gfx/.asset/.dds`，不递归删除；临时目录由系统保留或按具体文件清理。
-- 不将 AI/程序生成的占位图称为最终贴图；不跳过缺失/歧义/DDS 截断门禁。
-- 不把 Blender EEVEE 近似或 CWTools headless 解析说成 Stellaris 实机验证；不捏造未运行的测试。
-- 不把 PdxMeshShip 的通道套给未知 shader；不把合成多材质夹具说成任意复杂资产保证；不把外部提供方桥或占位图说成已验证的生成式成品美术。
+- 不伪造命令输出、测试结果、游戏内观感或美术认可。
+- 不把 AI 生成/占位 PNG 当最终贴图，不绕过批准、哈希或 DDS 门禁。
+- 不把多材质蒙皮夹具结果扩大为任意商业模型保证；不承诺未实测的动画二进制逐字节一致。
+- 临时安装/环境修改需授权；不写用户 Blender 配置，不动源资产，不递归删除。

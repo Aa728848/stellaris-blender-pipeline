@@ -3,7 +3,7 @@
 
 ## io_pdx_mesh for Blender
 
-> **pdxflow 0.2.0 自动化层**：本仓库现含面向 Stellaris 资产生产的确定性 CLI、Blender 自动化、DDS 管线、暂存和 CWTools 验收，独立于 `cwtools-mcp`/VSIX 发布。安装插件仍见下文；流水线用法、shader/候选/蒙皮边界与真实验收见 [docs/pipeline.md](docs/pipeline.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
+> **pdxflow 0.2.1 自动化层**：本仓库现含面向 Stellaris 资产生产的确定性 CLI、Blender 自动化、DDS 管线、暂存和 CWTools 验收，独立于 `cwtools-mcp`/VSIX 发布。安装插件仍见下文；流水线用法、shader/候选/蒙皮边界与真实验收见 [docs/pipeline.md](docs/pipeline.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 用于编辑 Clausewitz 引擎各款游戏（[游戏列表](https://en.wikipedia.org/wiki/Paradox_Development_Studio#List_of_games_developed)）模型与动画文件的 Blender 插件。
 

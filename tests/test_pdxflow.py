@@ -132,4 +132,21 @@ class GenerativeWorkflowTests(unittest.TestCase):
             gfx,mod=self.make_missing(td); out=Path(td)/'flat'; r=generate_candidates(gfx,mod,None,out,f'"{__import__("sys").executable}" "{self.provider(td,True)}"',width=64,height=64,timeout=30); self.assertEqual(r['generated'],[]); self.assertEqual(len(r['rejected']),3); self.assertTrue(all('degenerate' in x['reason'] for x in r['rejected']))
             bad=Path(td)/'bad.py'; bad.write_text('import sys\nsys.exit(4)\n'); r=generate_candidates(gfx,mod,None,Path(td)/'bad',f'"{__import__("sys").executable}" "{bad}"',width=64,height=64,timeout=30); self.assertEqual(r['generated'],[]); self.assertTrue(all('exited 4' in x['reason'] for x in r['rejected']))
 
+class SkillPackagingTests(unittest.TestCase):
+    def test_skill_routes_asset_types_to_existing_references(self):
+        root=Path(__file__).resolve().parents[1]/'.agents/skills/stellaris-blender-pipeline'
+        import re
+        files=sorted(root.rglob('*.md')); self.assertGreaterEqual(len(files),4)
+        main=(root/'SKILL.md').read_text(encoding='utf-8'); self.assertTrue(main.startswith('---\nname: stellaris-blender-pipeline\ndescription:'))
+        for phrase in ('安装','贴图','模型','动画','定位器','蒙皮','绑定','导入','导出','没有专用 pdxflow 命令'): self.assertIn(phrase,main)
+        for f in files:
+            for _,link in re.findall(r'\[([^]]+)\]\(([^)]+)\)',f.read_text(encoding='utf-8')):
+                if '://' in link or link.startswith('#'): continue
+                self.assertTrue((f.parent/link).resolve().exists(),f'{f}: missing relative link {link}')
+    def test_skill_keeps_generation_and_rig_editing_boundaries_explicit(self):
+        root=Path(__file__).resolve().parents[1]/'.agents/skills/stellaris-blender-pipeline/references'
+        textures=(root/'textures-and-shaders.md').read_text(encoding='utf-8'); assets=(root/'model-animation.md').read_text(encoding='utf-8')
+        self.assertIn('generated_pending_review',textures); self.assertIn('installed=false',textures); self.assertIn('没有内置模型', (root.parent/'SKILL.md').read_text(encoding='utf-8'))
+        for phrase in ('权重绘制','自动建骨架','没有新增、删除、移动或重命名 locator','不代表任意绑定/权重都能自动制作'): self.assertIn(phrase,assets)
+
 if __name__=='__main__': unittest.main(verbosity=2)

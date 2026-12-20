@@ -1,6 +1,6 @@
 # pdxflow：Stellaris Blender 资产流水线
 
-`pdxflow` 是本仓库（Axis-qc `io_pdx_mesh_for_blender` 基线）内的 GPL-3.0 确定性自动化层，版本独立于 `cwtools-vscode` 扩展和 `cwtools-mcp`。它把盘点、贴图处理、风险门禁、Blender 操作、暂存和验收拆成可单独运行、可留证据的命令，供人或 AI 助手按 [操作 Skill](../.agents/skills/stellaris-blender-pipeline/SKILL.md) 使用。程序负责文件校验、写入边界和验收；美术方向与最终审美判断仍由作者负责。
+`pdxflow` 是本仓库（Axis-qc `io_pdx_mesh_for_blender` 基线）内的 GPL-3.0 确定性自动化层，版本独立于 `cwtools-vscode` 扩展和 `cwtools-mcp`。它把盘点、贴图处理、风险门禁、Blender 操作、暂存和验收拆成可单独运行、可留证据的命令，供人或 AI 助手按 [操作 Skill](../.agents/skills/stellaris-blender-pipeline/SKILL.md) 使用。Skill 采用渐进加载：入口负责自然语言分流与红线，安装、贴图/shader、模型/动画/蒙皮分别放在 `references/`，AI 只读当前任务需要的流程；没有专用编辑命令的绑定/权重/locator 工作会在入口明确标为不可自动完成。程序负责文件校验、写入边界和验收；美术方向与最终审美判断仍由作者负责。
 
 ## 发布、安装与 CWTools 的关系
 
