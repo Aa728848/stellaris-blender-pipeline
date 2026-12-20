@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-在仓库根目录运行；需要 Python 3.13、`requirements.txt` 中的 Pillow/NumPy、Blender 5.3.1 及带 DDS 编码器的 ImageMagick。
+本仓库是 `cwtools-vscode` 的子模块，位于父仓库的 `submodules/stellaris-blender-pipeline/`；以下命令均在本子模块根目录运行。默认从父仓库 `client/webview/pdxMeshParser.ts` 复用 CWTools 的 `.mesh/.anim` 解析契约。需要 Python 3.13、`requirements.txt` 中的 Pillow/NumPy、Blender 5.3.1 及带 DDS 编码器的 ImageMagick。
 
 ```powershell
 python -m pdxflow doctor
